@@ -1,0 +1,2579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAKSHAK v2 — Smart Corridor & Signal Control</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#030a0f;--panel:#050f18;--border:#0a2540;
+  --accent:#00ffe7;--red:#ff2244;--green:#00ff88;
+  --amber:#ffaa00;--blue:#0077ff;--dim:#0a2030;
+  --orange:#ff6600;--purple:#aa44ff;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:#c8e6f0;font-family:'Share Tech Mono',monospace;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+
+/* TOP BAR */
+#topbar{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:48px;background:linear-gradient(90deg,#000d18,#040f1a);border-bottom:1px solid var(--border);flex-shrink:0;gap:12px;}
+.logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:1.15rem;letter-spacing:4px;color:var(--accent);text-shadow:0 0 20px var(--accent);white-space:nowrap;}
+.logo span{color:var(--red);}
+#top-stats{display:flex;gap:16px;flex:1;justify-content:center;}
+.ts{display:flex;flex-direction:column;align-items:center;min-width:60px;}
+.ts-l{color:#3a6a80;font-size:0.52rem;letter-spacing:1px;}
+.ts-v{color:var(--accent);font-size:0.8rem;font-weight:bold;}
+#sys-badge{font-family:'Orbitron',sans-serif;font-size:0.6rem;padding:3px 10px;border-radius:2px;letter-spacing:2px;border:1px solid var(--green);color:var(--green);background:rgba(0,255,136,0.08);white-space:nowrap;}
+#clock{font-size:0.7rem;color:#4a7a90;white-space:nowrap;}
+
+/* MAIN */
+#main{display:flex;flex:1;min-height:0;}
+
+/* LEFT */
+#lp{width:220px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.ps{border-bottom:1px solid var(--border);padding:8px 10px;}
+.pt{font-family:'Orbitron',sans-serif;font-size:0.5rem;letter-spacing:3px;color:#3a6a80;margin-bottom:6px;text-transform:uppercase;}
+
+/* Incident */
+.inc-card{background:rgba(255,34,68,0.07);border:1px solid rgba(255,34,68,0.25);border-radius:3px;padding:7px;}
+.inc-id{color:var(--red);font-size:0.72rem;font-weight:bold;}
+.r2{display:flex;justify-content:space-between;font-size:0.6rem;color:#4a7a90;margin-top:3px;}
+.r2 b{color:#c8e6f0;}
+.sbadge{display:inline-block;padding:2px 6px;border:1px solid var(--red);color:var(--red);font-size:0.55rem;border-radius:2px;margin-top:4px;animation:pred 1s infinite;}
+@keyframes pred{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* Ambulance */
+.amb-card{background:rgba(0,255,136,0.05);border:1px solid rgba(0,255,136,0.18);border-radius:3px;padding:7px;}
+.amb-id{color:var(--green);font-size:0.72rem;font-weight:bold;}
+.astatus{display:inline-block;padding:2px 7px;font-size:0.55rem;border-radius:2px;margin-top:4px;background:rgba(0,255,136,0.12);border:1px solid var(--green);color:var(--green);animation:pgrn 1.5s infinite;}
+@keyframes pgrn{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* Signal table */
+#sig-list{display:flex;flex-direction:column;gap:3px;}
+.sig-row{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:3px;font-size:0.6rem;border:1px solid transparent;transition:all 0.4s;}
+.sig-row.green-sig{background:rgba(0,255,136,0.08);border-color:rgba(0,255,136,0.3);}
+.sig-row.red-sig{background:rgba(255,34,68,0.06);border-color:rgba(255,34,68,0.2);}
+.sig-row.amber-sig{background:rgba(255,170,0,0.06);border-color:rgba(255,170,0,0.2);}
+.sig-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;transition:all 0.4s;}
+.sig-dot.g{background:var(--green);box-shadow:0 0 8px var(--green);animation:pgrn 0.8s infinite;}
+.sig-dot.r{background:var(--red);box-shadow:0 0 8px var(--red);}
+.sig-dot.a{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pamb 0.6s infinite;}
+@keyframes pamb{0%,100%{opacity:1}50%{opacity:0.4}}
+.sig-dot.grey{background:#1a3a50;}
+.sig-name{flex:1;color:#a0c8d8;}
+.sig-time{color:var(--accent);font-size:0.58rem;}
+
+/* Tower list */
+.tw-row{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:3px;font-size:0.6rem;border:1px solid transparent;margin-bottom:3px;transition:all 0.3s;}
+.tw-row.act{background:rgba(0,255,136,0.08);border-color:rgba(0,255,136,0.3);}
+.tw-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.tw-dot.g{background:var(--green);box-shadow:0 0 6px var(--green);animation:pgrn 1s infinite;}
+.tw-dot.grey{background:#1a3a50;}
+
+/* Log */
+#log-wrap{flex:1;overflow-y:auto;padding:6px 10px;}
+.le{font-size:0.58rem;padding:2px 0;border-bottom:1px solid rgba(10,40,64,0.5);display:flex;gap:5px;}
+.lt{color:#2a5a70;flex-shrink:0;}
+.lm{color:#7aaabb;}
+.lm.hi{color:var(--accent);}.lm.ok{color:var(--green);}.lm.al{color:var(--red);}.lm.am{color:var(--amber);}
+
+/* MAP */
+#mw{flex:1;position:relative;min-width:0;}
+#map{width:100%;height:100%;}
+#ml{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(3,10,15,0.88);border:1px solid var(--border);border-radius:3px;padding:3px 14px;font-family:'Orbitron',sans-serif;font-size:0.55rem;letter-spacing:3px;color:var(--accent);z-index:1000;pointer-events:none;}
+#pb{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(3,10,15,0.92);border:1px solid var(--amber);border-radius:3px;padding:4px 16px;font-family:'Orbitron',sans-serif;font-size:0.6rem;letter-spacing:2px;color:var(--amber);z-index:1000;pointer-events:none;transition:all 0.5s;white-space:nowrap;}
+
+/* Traffic legend */
+#tleg{position:absolute;top:8px;right:8px;background:rgba(3,10,15,0.88);border:1px solid var(--border);border-radius:3px;padding:8px 10px;z-index:1000;font-size:0.58rem;}
+.tleg-row{display:flex;align-items:center;gap:6px;margin-bottom:3px;}
+.tleg-dot{width:10px;height:10px;border-radius:50%;}
+
+/* RIGHT */
+#rp{width:200px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;}
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px 0;}
+.mb{background:rgba(10,42,64,0.4);border:1px solid var(--border);border-radius:3px;padding:5px 7px;text-align:center;}
+.mn{font-family:'Orbitron',sans-serif;font-size:0.95rem;font-weight:700;color:var(--accent);}
+.mu{font-size:0.5rem;color:#4a7a90;}.ml2{font-size:0.52rem;color:#5a8a9a;margin-top:1px;}
+
+/* CBS */
+.cbs-card{background:rgba(0,119,255,0.06);border:1px solid rgba(0,119,255,0.2);border-radius:3px;padding:7px;margin:3px 0;}
+.cbs-t{color:var(--blue);font-size:0.62rem;font-weight:bold;}
+.cbs-r{display:flex;justify-content:space-between;font-size:0.58rem;color:#4a7a90;margin-top:3px;}
+.cbs-r b{color:#c8e6f0;}
+.cbsbar{height:3px;background:rgba(0,119,255,0.15);border-radius:2px;margin-top:5px;overflow:hidden;}
+.cbsfill{height:100%;background:var(--blue);width:0%;transition:width 0.3s;box-shadow:0 0 6px var(--blue);}
+
+/* Progress */
+.pbar{height:4px;background:rgba(10,42,64,0.6);border-radius:2px;overflow:hidden;margin-top:4px;}
+.pfill{height:100%;border-radius:2px;transition:width 1s linear;}
+
+/* Algorithm */
+#algo-box{font-size:0.6rem;color:#4a7a90;line-height:2;}
+#algo-box span{color:#c8e6f0;}
+
+/* Signal control panel */
+.sc-row{display:flex;align-items:center;justify-content:space-between;font-size:0.6rem;padding:2px 0;border-bottom:1px solid rgba(10,42,64,0.4);}
+.sc-name{color:#8ab8c8;}
+.sc-state{padding:1px 6px;border-radius:2px;font-size:0.55rem;font-weight:bold;}
+.sc-state.g{background:rgba(0,255,136,0.15);color:var(--green);}
+.sc-state.r{background:rgba(255,34,68,0.15);color:var(--red);}
+.sc-state.ovr{background:rgba(0,255,231,0.15);color:var(--accent);}
+
+/* Success */
+#sov{display:none;position:fixed;inset:0;background:rgba(0,5,10,0.97);z-index:9999;flex-direction:column;align-items:center;justify-content:center;animation:fi 0.8s ease;}
+#sov.show{display:flex;}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+.sring{width:140px;height:140px;border-radius:50%;border:2px solid var(--green);display:flex;align-items:center;justify-content:center;margin-bottom:28px;animation:rp 2s infinite;}
+@keyframes rp{0%,100%{box-shadow:0 0 0 0 rgba(0,255,136,0.4)}50%{box-shadow:0 0 0 20px rgba(0,255,136,0)}}
+.schk{font-size:4rem;filter:drop-shadow(0 0 20px var(--green));}
+.stit{font-family:'Orbitron',sans-serif;font-size:1.6rem;font-weight:900;color:var(--green);letter-spacing:5px;text-shadow:0 0 30px var(--green);margin-bottom:6px;}
+.ssub{font-size:0.75rem;color:#4a7a90;letter-spacing:3px;margin-bottom:30px;}
+.sstats{display:flex;gap:28px;margin-bottom:32px;}
+.ss{text-align:center;}
+.ssn{font-family:'Orbitron',sans-serif;font-size:1.4rem;font-weight:700;color:var(--accent);}
+.ssl{font-size:0.58rem;color:#4a7a90;letter-spacing:2px;margin-top:2px;}
+.sbtn{padding:9px 28px;background:transparent;border:1px solid var(--green);color:var(--green);font-family:'Orbitron',sans-serif;font-size:0.65rem;letter-spacing:3px;cursor:pointer;border-radius:2px;transition:all 0.3s;}
+.sbtn:hover{background:rgba(0,255,136,0.1);}
+
+/* Start btn */
+#startbtn{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2000;padding:13px 36px;background:rgba(0,255,231,0.08);border:2px solid var(--accent);color:var(--accent);font-family:'Orbitron',sans-serif;font-size:0.8rem;letter-spacing:4px;cursor:pointer;border-radius:3px;transition:all 0.3s;box-shadow:0 0 30px rgba(0,255,231,0.2);}
+#startbtn:hover{background:rgba(0,255,231,0.15);box-shadow:0 0 50px rgba(0,255,231,0.4);}
+
+/* Map styling */
+.leaflet-tile{filter:brightness(0.28) saturate(0.7) hue-rotate(185deg);}
+.leaflet-control-zoom a{background:var(--panel)!important;color:var(--accent)!important;border-color:var(--border)!important;}
+.leaflet-control-attribution{display:none!important;}
+.leaflet-popup-content-wrapper{background:rgba(3,10,15,0.95)!important;border:1px solid var(--accent)!important;border-radius:3px!important;color:var(--accent)!important;box-shadow:0 0 20px rgba(0,255,231,0.3)!important;}
+.leaflet-popup-tip{background:var(--accent)!important;}
+.leaflet-popup-content{font-family:'Share Tech Mono',monospace;font-size:0.7rem;}
+
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:var(--panel);}
+::-webkit-scrollbar-thumb{background:#0a2535;border-radius:2px;}
+
+/* ─── SIREN DETECTION MODULE ───────────────────────────────────────── */
+/* Left panel wider to accommodate CCTV section */
+#lp{width:260px;}
+/* CCTV panel sits at bottom of left panel */
+#siren-section{border-top:1px solid var(--border);flex-shrink:0;background:var(--panel);}
+#siren-section .pt{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;}
+#siren-section .pt:hover{color:var(--accent);}
+#cctv-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 10px 8px;}
+.cctv-card{background:rgba(10,25,40,0.6);border:1px solid rgba(255,34,68,0.2);border-radius:3px;padding:5px;transition:all 0.4s;position:relative;}
+.cctv-card.lane-green{background:rgba(0,255,136,0.07);border-color:rgba(0,255,136,0.4);box-shadow:0 0 10px rgba(0,255,136,0.15);}
+.cctv-card.lane-red{background:rgba(255,34,68,0.05);border-color:rgba(255,34,68,0.2);}
+.cctv-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;}
+.cctv-name{font-family:'Orbitron',sans-serif;font-size:0.45rem;letter-spacing:1px;color:#8ab8c8;}
+.cctv-sig{width:8px;height:8px;border-radius:50%;flex-shrink:0;transition:all 0.4s;}
+.cctv-sig.red{background:var(--red);box-shadow:0 0 4px var(--red);}
+.cctv-sig.green{background:var(--green);box-shadow:0 0 8px var(--green);animation:pgrn 0.7s infinite;}
+.cctv-video-wrap{position:relative;width:100%;height:52px;background:#020809;border:1px solid var(--border);border-radius:2px;overflow:hidden;cursor:pointer;}
+.cctv-video-wrap video{width:100%;height:100%;object-fit:cover;display:none;}
+.cctv-video-wrap video.active{display:block;}
+.cctv-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;}
+.cctv-placeholder.hidden{display:none;}
+.cctv-scanline{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(0,255,231,0.3),transparent);animation:scan 2s linear infinite;}
+@keyframes scan{0%{top:0%}100%{top:100%}}
+.cctv-corner{position:absolute;width:6px;height:6px;opacity:0.6;}
+.cctv-corner.tl{top:2px;left:2px;border-top:1px solid var(--accent);border-left:1px solid var(--accent);}
+.cctv-corner.tr{top:2px;right:2px;border-top:1px solid var(--accent);border-right:1px solid var(--accent);}
+.cctv-corner.bl{bottom:2px;left:2px;border-bottom:1px solid var(--accent);border-left:1px solid var(--accent);}
+.cctv-corner.br{bottom:2px;right:2px;border-bottom:1px solid var(--accent);border-right:1px solid var(--accent);}
+.cctv-rec{position:absolute;top:3px;right:3px;display:flex;align-items:center;gap:2px;font-size:0.4rem;color:var(--red);}
+.cctv-rec-dot{width:4px;height:4px;border-radius:50%;background:var(--red);animation:pred 0.8s infinite;}
+.cctv-status{font-size:0.5rem;margin-top:3px;color:#3a6a80;display:flex;align-items:center;justify-content:space-between;}
+.cctv-status .det{transition:color 0.3s;}
+.cctv-timer{font-size:0.5rem;color:var(--green);font-weight:bold;}
+.cctv-actions{display:flex;gap:2px;margin-top:3px;}
+.cctv-btn{flex:1;padding:2px 0;background:rgba(10,42,64,0.5);border:1px solid var(--border);color:#4a7a90;font-family:'Share Tech Mono',monospace;font-size:0.45rem;cursor:pointer;border-radius:2px;transition:all 0.2s;white-space:nowrap;}
+.cctv-btn:hover{background:rgba(0,255,231,0.08);color:var(--accent);border-color:var(--accent);}
+.cctv-btn.mic-active{background:rgba(255,34,68,0.15);color:var(--red);border-color:var(--red);}
+/* Alert banner over map */
+#siren-alert{display:none;position:absolute;top:50px;left:50%;transform:translateX(-50%);z-index:2000;
+  background:rgba(0,10,5,0.95);border:1px solid var(--green);border-radius:3px;
+  padding:7px 20px;font-family:'Orbitron',sans-serif;font-size:0.65rem;letter-spacing:2px;
+  color:var(--green);white-space:nowrap;text-align:center;
+  box-shadow:0 0 30px rgba(0,255,136,0.3);animation:sirenAlert 0.6s infinite;}
+@keyframes sirenAlert{0%,100%{box-shadow:0 0 20px rgba(0,255,136,0.3)}50%{box-shadow:0 0 40px rgba(0,255,136,0.6)}}
+/* Backend badge */
+#backend-badge{font-family:'Orbitron',sans-serif;font-size:0.48rem;padding:2px 7px;
+  border-radius:2px;letter-spacing:1px;border:1px solid #3a6a80;color:#3a6a80;cursor:default;}
+/* Expand arrow */
+#cctv-arrow{transition:transform 0.3s;font-size:0.7rem;}
+#cctv-arrow.open{transform:rotate(180deg);}
+
+/* ─── CHOWK SIMULATION PANEL ─────────────────────────────────────────── */
+/* Chowk modal overlay */
+#chowk-modal{
+  display:none;position:fixed;inset:0;z-index:5000;
+  background:rgba(2,8,14,0.97);
+  flex-direction:column;align-items:center;justify-content:flex-start;
+  overflow-y:auto;padding:16px;
+}
+#chowk-modal.show{display:flex;}
+#chowk-header{
+  width:100%;max-width:900px;display:flex;align-items:center;
+  justify-content:space-between;margin-bottom:12px;
+}
+#chowk-title{
+  font-family:'Orbitron',sans-serif;font-size:1rem;font-weight:900;
+  letter-spacing:4px;color:var(--accent);text-shadow:0 0 20px var(--accent);
+}
+#chowk-close{
+  background:transparent;border:1px solid var(--border);color:#4a7a90;
+  font-family:'Orbitron',sans-serif;font-size:0.6rem;padding:4px 12px;
+  cursor:pointer;border-radius:2px;letter-spacing:2px;transition:all 0.2s;
+}
+#chowk-close:hover{border-color:var(--red);color:var(--red);}
+
+/* State machine display */
+#state-machine{
+  width:100%;max-width:900px;display:flex;align-items:center;
+  justify-content:center;gap:0;margin-bottom:14px;flex-wrap:nowrap;overflow-x:auto;
+}
+.sm-node{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:5px 8px;border:1px solid var(--border);border-radius:3px;
+  min-width:90px;transition:all 0.5s;background:rgba(5,15,24,0.8);flex-shrink:0;
+}
+.sm-node.active{
+  border-color:var(--accent);background:rgba(0,255,231,0.08);
+  box-shadow:0 0 18px rgba(0,255,231,0.25);
+}
+.sm-node.done{border-color:var(--green);background:rgba(0,255,136,0.05);}
+.sm-node.emergency{border-color:var(--red);background:rgba(255,34,68,0.08);}
+.sm-node.emergency.active{box-shadow:0 0 18px rgba(255,34,68,0.4);}
+.sm-label{font-family:'Orbitron',sans-serif;font-size:0.38rem;letter-spacing:1.5px;color:#3a6a80;text-align:center;}
+.sm-icon{font-size:1.1rem;}
+.sm-name{font-size:0.42rem;color:#8ab8c8;text-align:center;letter-spacing:1px;}
+.sm-arrow{color:#1a3a50;font-size:1rem;padding:0 2px;flex-shrink:0;align-self:center;}
+.sm-arrow.active{color:var(--red);text-shadow:0 0 8px var(--red);}
+
+/* Chowk canvas area */
+#chowk-area{
+  width:100%;max-width:900px;display:grid;
+  grid-template-columns:200px 1fr 200px;gap:10px;
+}
+#chowk-canvas-wrap{
+  position:relative;background:rgba(3,8,12,0.9);
+  border:1px solid var(--border);border-radius:4px;overflow:hidden;
+}
+canvas#chowk-canvas{display:block;width:100%;height:400px;}
+
+/* Signal indicators beside canvas */
+.chowk-signals{display:flex;flex-direction:column;gap:6px;padding:10px 8px;}
+.chowk-sig-row{
+  display:flex;align-items:center;gap:6px;padding:5px 7px;
+  border:1px solid var(--border);border-radius:3px;
+  background:rgba(5,15,24,0.7);transition:all 0.4s;
+}
+.chowk-sig-row.sig-red{border-color:rgba(255,34,68,0.4);background:rgba(255,34,68,0.06);}
+.chowk-sig-row.sig-green{border-color:rgba(0,255,136,0.4);background:rgba(0,255,136,0.06);}
+.chowk-sig-row.sig-amber{border-color:rgba(255,170,0,0.4);background:rgba(255,170,0,0.06);}
+.chowk-sig-lamp{width:12px;height:12px;border-radius:50%;flex-shrink:0;transition:all 0.4s;}
+.chowk-sig-lamp.red{background:var(--red);box-shadow:0 0 8px var(--red);}
+.chowk-sig-lamp.green{background:var(--green);box-shadow:0 0 10px var(--green);animation:pgrn 0.8s infinite;}
+.chowk-sig-lamp.amber{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pamb 0.6s infinite;}
+.chowk-sig-lamp.grey{background:#1a3a50;}
+.chowk-sig-info{flex:1;}
+.chowk-sig-name{font-size:0.52rem;color:#8ab8c8;}
+.chowk-sig-state{font-size:0.48rem;font-weight:bold;margin-top:1px;}
+.chowk-sig-state.red{color:var(--red);}
+.chowk-sig-state.green{color:var(--green);}
+.chowk-sig-state.amber{color:var(--amber);}
+.chowk-sig-state.grey{color:#2a5a70;}
+
+/* Status box */
+#chowk-status{
+  padding:10px;border:1px solid var(--border);border-radius:4px;
+  background:rgba(3,8,12,0.9);display:flex;flex-direction:column;gap:8px;
+}
+.cst-row{display:flex;flex-direction:column;gap:2px;padding:5px;
+  border:1px solid rgba(10,42,64,0.5);border-radius:3px;}
+.cst-label{font-size:0.48rem;color:#3a6a80;letter-spacing:1px;}
+.cst-val{font-size:0.7rem;color:var(--accent);font-weight:bold;}
+.cst-val.red{color:var(--red);}
+.cst-val.green{color:var(--green);}
+.cst-val.amber{color:var(--amber);}
+
+/* Event log inside chowk modal */
+#chowk-log{
+  width:100%;max-width:900px;margin-top:10px;
+  border:1px solid var(--border);border-radius:4px;
+  background:rgba(3,8,12,0.9);padding:8px 10px;max-height:110px;overflow-y:auto;
+}
+.chowk-log-entry{
+  font-size:0.55rem;padding:2px 0;border-bottom:1px solid rgba(10,42,64,0.4);
+  display:flex;gap:6px;
+}
+.chowk-log-t{color:#2a5a70;flex-shrink:0;}
+.chowk-log-m{color:#7aaabb;}
+.chowk-log-m.al{color:var(--red);}
+.chowk-log-m.ok{color:var(--green);}
+.chowk-log-m.hi{color:var(--accent);}
+.chowk-log-m.am{color:var(--amber);}
+
+/* Demo trigger button */
+#chowk-demo-btn{
+  padding:7px 20px;background:rgba(255,34,68,0.08);
+  border:1px solid var(--red);color:var(--red);
+  font-family:'Orbitron',sans-serif;font-size:0.6rem;
+  letter-spacing:2px;cursor:pointer;border-radius:2px;transition:all 0.3s;
+}
+#chowk-demo-btn:hover{background:rgba(255,34,68,0.18);box-shadow:0 0 20px rgba(255,34,68,0.3);}
+#chowk-demo-btn:disabled{opacity:0.4;cursor:default;}
+
+/* Open chowk button in topbar */
+#chowk-btn{
+  padding:3px 10px;background:rgba(255,34,68,0.08);
+  border:1px solid rgba(255,34,68,0.4);color:var(--red);
+  font-family:'Orbitron',sans-serif;font-size:0.5rem;
+  letter-spacing:2px;cursor:pointer;border-radius:2px;transition:all 0.3s;
+  animation:pred 2s infinite;
+}
+#chowk-btn:hover{background:rgba(255,34,68,0.2);}
+
+/* WS connection indicator */
+#ws-badge{
+  font-family:'Orbitron',sans-serif;font-size:0.48rem;padding:2px 7px;
+  border-radius:2px;letter-spacing:1px;border:1px solid #3a6a80;color:#3a6a80;
+}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="logo">RAK<span>SHA</span>K <span style="font-size:0.6rem;color:#3a6a80;letter-spacing:2px">SMART CORRIDOR</span></div>
+  <div id="top-stats">
+    <div class="ts"><span class="ts-l">SYSTEM</span><span class="ts-v" id="ts-sys">STANDBY</span></div>
+    <div class="ts"><span class="ts-l">SIGNALS OVERRIDE</span><span class="ts-v" id="ts-sig">0</span></div>
+    <div class="ts"><span class="ts-l">PHONES ALERTED</span><span class="ts-v" id="ts-ph">0</span></div>
+    <div class="ts"><span class="ts-l">TRAFFIC CLEARED</span><span class="ts-v" id="ts-tc">0%</span></div>
+    <div class="ts"><span class="ts-l">ETA TO HOSP</span><span class="ts-v" id="ts-eta">—</span></div>
+    <div class="ts"><span class="ts-l">AMB SPEED</span><span class="ts-v" id="ts-spd">0 km/h</span></div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div id="sys-badge">● ONLINE</div>
+    <div id="clock"></div>
+  </div>
+</div>
+
+<div id="main">
+<!-- LEFT -->
+<div id="lp">
+  <div class="ps">
+    <div class="pt">▸ INCIDENT</div>
+    <div class="inc-card">
+      <div class="inc-id">#INC-2025-0342</div>
+      <div class="r2"><span>TYPE</span><b id="i-type">—</b></div>
+      <div class="r2"><span>LOCATION</span><b id="i-loc">—</b></div>
+      <div class="r2"><span>SEVERITY</span><b id="i-sev">—</b></div>
+      <div class="r2"><span>VICTIMS</span><b id="i-vic">—</b></div>
+      <div class="sbadge" id="sbadge" style="display:none">CRITICAL — SOS ACTIVE</div>
+    </div>
+  </div>
+
+  <div class="ps">
+    <div class="pt">▸ AMBULANCE</div>
+    <div class="amb-card">
+      <div class="amb-id">AMB-301 · PUNE CENTRAL</div>
+      <div class="r2"><span>SPEED</span><b id="a-spd">—</b></div>
+      <div class="r2"><span>HEADING</span><b id="a-hdg">—</b></div>
+      <div class="r2"><span>DISTANCE</span><b id="a-dst">—</b></div>
+      <div class="r2"><span>ROUTE ALGO</span><b id="a-alg" style="color:var(--amber);font-size:0.55rem">—</b></div>
+      <div class="astatus" id="astatus" style="display:none">EN ROUTE · CORRIDOR ACTIVE</div>
+    </div>
+  </div>
+
+  <div class="ps" style="max-height:160px;overflow-y:auto;">
+    <div class="pt">▸ TRAFFIC SIGNALS — LIVE OVERRIDE</div>
+    <div id="sig-list"></div>
+  </div>
+
+  <div class="ps" style="max-height:130px;overflow-y:auto;">
+    <div class="pt">▸ CELL TOWERS</div>
+    <div id="tw-list"></div>
+  </div>
+
+  <div id="log-wrap">
+    <div class="pt" style="padding-bottom:4px;">▸ SYSTEM LOG</div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div id="mw">
+  <div id="map"></div>
+  <div id="ml">NH-48 · PUNE METRO CORRIDOR · SMART SIGNAL CONTROL</div>
+  <div id="pb">AWAITING SIMULATION START</div>
+  <div id="tleg">
+    <div style="font-family:'Orbitron',sans-serif;font-size:0.5rem;letter-spacing:2px;color:#4a7a90;margin-bottom:5px;">TRAFFIC DENSITY</div>
+    <div class="tleg-row"><div class="tleg-dot" style="background:#ff2244;opacity:0.8"></div><span style="font-size:0.58rem;color:#c8e6f0;">High — Jammed</span></div>
+    <div class="tleg-row"><div class="tleg-dot" style="background:#ffaa00;opacity:0.8"></div><span style="font-size:0.58rem;color:#c8e6f0;">Medium — Slow</span></div>
+
+
+  <!-- ▸ SIREN / CCTV SECTION -->
+  <div id="siren-section">
+    <div class="ps" style="padding-bottom:6px;">
+      <div class="pt" onclick="toggleCCTV()" id="cctv-toggle-row">
+        <span>▸ CCTV SIREN DETECTION</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div id="backend-badge">● OFFLINE</div>
+          <span id="cctv-arrow">▾</span>
+        </div>
+      </div>
+    </div>
+    <div id="cctv-grid" style="display:none;">
+    </div>
+  </div>
+
+</div>
+
+<!-- MAP -->
+<div id="mw">
+  <div id="map"></div>
+  <button id="startbtn" onclick="startSim()">▶ START SIMULATION</button>
+</div>
+
+<!-- RIGHT -->
+<div id="rp">
+  <div class="ps">
+    <div class="pt">▸ CBS BROADCAST</div>
+    <div class="cbs-card">
+      <div class="cbs-t">📡 CELL BROADCAST ACTIVE</div>
+      <div class="cbs-r"><span>TOWER</span><b id="c-tw">—</b></div>
+      <div class="cbs-r"><span>CHANNEL</span><b style="color:var(--blue)">CBCH-4388</b></div>
+      <div class="cbs-r"><span>PHONES</span><b id="c-ph">—</b></div>
+      <div class="cbs-r"><span>LATENCY</span><b id="c-lt">—</b></div>
+      <div class="cbs-r"><span>MSG TYPE</span><b id="c-mt" style="color:var(--amber)">—</b></div>
+      <div class="cbsbar"><div class="cbsfill" id="c-bar"></div></div>
+    </div>
+  <!-- Siren alert overlay on map -->
+  <div id="siren-alert"></div>
+</div>
+
+
+  <div class="ps">
+    <div class="pt">▸ SIGNAL CONTROL STATUS</div>
+    <div id="sc-list"></div>
+  </div>
+
+  <div class="ps">
+    <div class="pt">▸ LIVE METRICS</div>
+    <div class="mg">
+      <div class="mb"><div class="mn" id="m-spd">0</div><div class="mu">km/h</div><div class="ml2">SPEED</div></div>
+      <div class="mb"><div class="mn" id="m-ph">0</div><div class="mu">k phones</div><div class="ml2">ALERTED</div></div>
+      <div class="mb"><div class="mn" id="m-sg">0</div><div class="mu">signals</div><div class="ml2">OVERRIDDEN</div></div>
+      <div class="mb"><div class="mn" id="m-tc">0</div><div class="mu">% clear</div><div class="ml2">TRAFFIC</div></div>
+    </div>
+  </div>
+
+  <div class="ps">
+    <div class="pt">▸ ROUTE PROGRESS</div>
+    <div style="font-size:0.58rem;color:#4a7a90;display:flex;justify-content:space-between;margin-bottom:3px;"><span>COMPLETION</span><span id="pp">0%</span></div>
+    <div class="pbar"><div class="pfill" id="pf" style="width:0%;background:linear-gradient(90deg,var(--green),var(--accent));"></div></div>
+    <div style="font-size:0.58rem;color:#4a7a90;display:flex;justify-content:space-between;margin:6px 0 3px;"><span>TRAFFIC CLEARED</span><span id="tcp">0%</span></div>
+    <div class="pbar"><div class="pfill" id="tcf" style="width:0%;background:linear-gradient(90deg,var(--amber),var(--green));"></div></div>
+    <div style="font-size:0.58rem;color:#4a7a90;display:flex;justify-content:space-between;margin:6px 0 3px;"><span>CBS COVERAGE</span><span id="cbsp">0%</span></div>
+    <div class="pbar"><div class="pfill" id="cbspf" style="width:0%;background:linear-gradient(90deg,var(--blue),var(--accent));"></div></div>
+  </div>
+
+  <div class="ps" style="flex:1;">
+    <div class="pt">▸ ALGORITHMS</div>
+    <div id="algo-box">
+      <div>Dijkstra: <span id="al-d">IDLE</span></div>
+      <div>A* Search: <span id="al-a">IDLE</span></div>
+      <div>Haversine: <span id="al-h">IDLE</span></div>
+      <div>Floyd-W: <span id="al-f">IDLE</span></div>
+      <div>GeoFence: <span id="al-g">IDLE</span></div>
+      <div>CBS-KNN: <span id="al-k">IDLE</span></div>
+      <div>Sig-Timer: <span id="al-s">IDLE</span></div>
+      <div>Traffic-ML: <span id="al-t">IDLE</span></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ─── CHOWK SIMULATION MODAL ──────────────────────────────────────────── -->
+<div id="chowk-modal">
+  <div id="chowk-header">
+    <div id="chowk-title">🚦 CHOWK JUNCTION — EMERGENCY OVERRIDE SIMULATOR</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div id="ws-badge">◌ WS OFFLINE</div>
+      <button id="chowk-demo-btn" onclick="triggerChowkDemo()">⚡ TRIGGER DEMO</button>
+      <button id="chowk-close" onclick="closeChowk()">✕ CLOSE</button>
+    </div>
+  </div>
+
+  <!-- STATE MACHINE -->
+  <div id="state-machine">
+    <div class="sm-node" id="sm-NORMAL_TRAFFIC">
+      <div class="sm-label">STATE 1</div>
+      <div class="sm-icon">🚦</div>
+      <div class="sm-name">NORMAL<br>TRAFFIC</div>
+    </div>
+    <div class="sm-arrow" id="sma-1">▶</div>
+    <div class="sm-node" id="sm-AMBULANCE_DETECTED">
+      <div class="sm-label">STATE 2</div>
+      <div class="sm-icon">🎙</div>
+      <div class="sm-name">AMBULANCE<br>DETECTED</div>
+    </div>
+    <div class="sm-arrow" id="sma-2">▶</div>
+    <div class="sm-node emergency" id="sm-EMERGENCY_OVERRIDE_ACTIVE">
+      <div class="sm-label">STATE 3</div>
+      <div class="sm-icon">🚨</div>
+      <div class="sm-name">EMERGENCY<br>OVERRIDE</div>
+    </div>
+    <div class="sm-arrow" id="sma-3">▶</div>
+    <div class="sm-node emergency" id="sm-AMBULANCE_PASSING_DIVIDER">
+      <div class="sm-label">STATE 4</div>
+      <div class="sm-icon">🔀</div>
+      <div class="sm-name">DIVIDER<br>CROSSING</div>
+    </div>
+    <div class="sm-arrow" id="sma-4">▶</div>
+    <div class="sm-node" id="sm-AMBULANCE_CLEARED">
+      <div class="sm-label">STATE 5</div>
+      <div class="sm-icon">✅</div>
+      <div class="sm-name">AMBULANCE<br>CLEARED</div>
+    </div>
+    <div class="sm-arrow" id="sma-5">▶</div>
+    <div class="sm-node" id="sm-RETURN_TO_NORMAL">
+      <div class="sm-label">STATE 6</div>
+      <div class="sm-icon">🔄</div>
+      <div class="sm-name">RETURN TO<br>NORMAL</div>
+    </div>
+  </div>
+
+  <!-- MAIN SIMULATION AREA -->
+  <div id="chowk-area">
+    <!-- Left signals panel -->
+    <div class="chowk-signals" id="left-signals">
+      <div style="font-family:'Orbitron',sans-serif;font-size:0.48rem;letter-spacing:2px;color:#3a6a80;margin-bottom:4px;">SIGNAL STATUS</div>
+      <div class="chowk-sig-row" id="csig-N">
+        <div class="chowk-sig-lamp grey" id="clamp-N"></div>
+        <div class="chowk-sig-info"><div class="chowk-sig-name">North Approach</div><div class="chowk-sig-state grey" id="cstate-N">NORMAL</div></div>
+      </div>
+      <div class="chowk-sig-row" id="csig-S">
+        <div class="chowk-sig-lamp grey" id="clamp-S"></div>
+        <div class="chowk-sig-info"><div class="chowk-sig-name">South Approach</div><div class="chowk-sig-state grey" id="cstate-S">NORMAL</div></div>
+      </div>
+      <div class="chowk-sig-row" id="csig-E">
+        <div class="chowk-sig-lamp grey" id="clamp-E"></div>
+        <div class="chowk-sig-info"><div class="chowk-sig-name">East Approach</div><div class="chowk-sig-state grey" id="cstate-E">NORMAL</div></div>
+      </div>
+      <div class="chowk-sig-row" id="csig-W">
+        <div class="chowk-sig-lamp grey" id="clamp-W"></div>
+        <div class="chowk-sig-info"><div class="chowk-sig-name">West Approach</div><div class="chowk-sig-state grey" id="cstate-W">NORMAL</div></div>
+      </div>
+      <div class="chowk-sig-row" id="csig-DP">
+        <div class="chowk-sig-lamp grey" id="clamp-DP"></div>
+        <div class="chowk-sig-info"><div class="chowk-sig-name">Divider Pass</div><div class="chowk-sig-state grey" id="cstate-DP">CLOSED</div></div>
+      </div>
+      <div class="chowk-sig-row" id="csig-PX">
+        <div class="chowk-sig-lamp grey" id="clamp-PX"></div>
+        <div class="chowk-sig-info"><div class="chowk-sig-name">Pedestrian X</div><div class="chowk-sig-state grey" id="cstate-PX">NORMAL</div></div>
+      </div>
+    </div>
+
+    <!-- Canvas -->
+    <div id="chowk-canvas-wrap">
+      <canvas id="chowk-canvas" width="480" height="400"></canvas>
+      <!-- Emergency overlay text -->
+      <div id="chowk-overlay-msg" style="display:none;position:absolute;top:8px;left:50%;transform:translateX(-50%);
+        background:rgba(255,34,68,0.12);border:1px solid var(--red);border-radius:3px;
+        padding:4px 16px;font-family:'Orbitron',sans-serif;font-size:0.65rem;
+        letter-spacing:2px;color:var(--red);white-space:nowrap;
+        animation:pred 0.6s infinite;z-index:10;">
+        🚨 EMERGENCY OVERRIDE ACTIVE
+      </div>
+    </div>
+
+    <!-- Right status panel -->
+    <div id="chowk-status">
+      <div style="font-family:'Orbitron',sans-serif;font-size:0.48rem;letter-spacing:2px;color:#3a6a80;margin-bottom:4px;">SYSTEM STATUS</div>
+      <div class="cst-row">
+        <div class="cst-label">CURRENT STATE</div>
+        <div class="cst-val" id="cst-state">NORMAL</div>
+      </div>
+      <div class="cst-row">
+        <div class="cst-label">VEHICLE DETECTED</div>
+        <div class="cst-val" id="cst-vehicle">—</div>
+      </div>
+      <div class="cst-row">
+        <div class="cst-label">DETECTION LANE</div>
+        <div class="cst-val" id="cst-lane">—</div>
+      </div>
+      <div class="cst-row">
+        <div class="cst-label">CONFIDENCE</div>
+        <div class="cst-val green" id="cst-conf">—</div>
+      </div>
+      <div class="cst-row">
+        <div class="cst-label">OVERRIDE ACTIVE</div>
+        <div class="cst-val" id="cst-override">NO</div>
+      </div>
+      <div class="cst-row">
+        <div class="cst-label">DIVIDER PASS</div>
+        <div class="cst-val" id="cst-divider">CLOSED</div>
+      </div>
+      <div class="cst-row">
+        <div class="cst-label">SIGS ALL RED</div>
+        <div class="cst-val" id="cst-allred">NO</div>
+      </div>
+      <div class="cst-row">
+        <div class="cst-label">STATUS MESSAGE</div>
+        <div class="cst-val" id="cst-msg" style="font-size:0.5rem;color:#7aaabb;font-weight:normal;line-height:1.4;">
+          Normal traffic cycle running.
+        </div>
+      </div>
+      <button id="chowk-demo-btn2" onclick="triggerChowkDemo()"
+        style="margin-top:4px;padding:5px;background:rgba(255,34,68,0.08);border:1px solid rgba(255,34,68,0.4);
+        color:var(--red);font-family:'Orbitron',sans-serif;font-size:0.5rem;letter-spacing:2px;
+        cursor:pointer;border-radius:2px;width:100%;transition:all 0.3s;">
+        ⚡ TRIGGER EMERGENCY DEMO
+      </button>
+    </div>
+  </div>
+
+  <!-- Event log -->
+  <div id="chowk-log">
+    <div style="font-family:'Orbitron',sans-serif;font-size:0.45rem;letter-spacing:2px;color:#3a6a80;margin-bottom:4px;">TRAFFIC CONTROLLER EVENT LOG</div>
+    <div id="chowk-log-entries"></div>
+  </div>
+</div>
+
+<!-- SUCCESS -->
+<div id="sov">
+  <div class="sring"><div class="schk">✓</div></div>
+  <div class="stit">MISSION COMPLETE</div>
+  <div class="ssub">PATIENT DELIVERED · RUBY HALL CLINIC</div>
+  <div class="sstats">
+    <div class="ss"><div class="ssn" id="s-t">—</div><div class="ssl">TOTAL TIME (MIN)</div></div>
+    <div class="ss"><div class="ssn" id="s-p">—</div><div class="ssl">PHONES ALERTED</div></div>
+    <div class="ss"><div class="ssn" id="s-sg">—</div><div class="ssl">SIGNALS OVERRIDDEN</div></div>
+    <div class="ss"><div class="ssn" id="s-tw">5</div><div class="ssl">TOWERS USED</div></div>
+    <div class="ss"><div class="ssn">1</div><div class="ssl">LIFE SAVED</div></div>
+  </div>
+  <button class="sbtn" onclick="resetSim()">↺ RESTART SIMULATION</button>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// CONFIGURATION
+// ═══════════════════════════════════════════════════════
+const STEP_MS = 900;
+
+// Route: Ambulance depot → Accident scene (Katraj, Pune)
+// Then: Accident scene → Ruby Hall Clinic
+const DEPOT   = [18.5020, 73.8528];
+const ACCIDENT = [18.4990, 73.8552];
+const HOSPITAL = [18.5318, 73.8736];
+
+// Ambulance route Depot → Accident
+const ROUTE_TO = [
+  [18.5020,73.8528],[18.5010,73.8535],[18.5000,73.8542],[18.4990,73.8552]
+];
+// Ambulance route Accident → Hospital
+const ROUTE_FROM = [
+  [18.4990,73.8552],[18.5005,73.8555],[18.5025,73.8558],[18.5045,73.8558],
+  [18.5065,73.8560],[18.5085,73.8563],[18.5105,73.8568],[18.5125,73.8576],
+  [18.5145,73.8585],[18.5165,73.8600],[18.5185,73.8618],[18.5205,73.8638],
+  [18.5225,73.8658],[18.5245,73.8675],[18.5265,73.8692],[18.5285,73.8710],
+  [18.5305,73.8722],[18.5318,73.8736]
+];
+const FULL_ROUTE = [...ROUTE_TO, ...ROUTE_FROM.slice(1)];
+
+// Traffic signals along the route with realistic Pune names
+const SIGNALS = [
+  {id:0, name:'Katraj Chowk',     pos:[18.4992,73.8548], normal:'red',   index:2 },
+  {id:1, name:'Swargate Junction',pos:[18.5025,73.8557], normal:'red',   index:4 },
+  {id:2, name:'Parvati Naka',     pos:[18.5065,73.8560], normal:'amber', index:6 },
+  {id:3, name:'Nal Stop',         pos:[18.5105,73.8568], normal:'red',   index:8 },
+  {id:4, name:'Deccan Gymkhana',  pos:[18.5145,73.8586], normal:'red',   index:10},
+  {id:5, name:'FC Road Start',    pos:[18.5185,73.8618], normal:'amber', index:12},
+  {id:6, name:'Bhandarkar Rd',    pos:[18.5225,73.8658], normal:'red',   index:14},
+  {id:7, name:'Ruby Hall Entry',  pos:[18.5290,73.8718], normal:'red',   index:16},
+];
+
+// Cell towers
+const TOWERS = [
+  {id:0,name:'TOWER α',area:'Katraj',     pos:[18.4995,73.8530],phones:41200,range:580},
+  {id:1,name:'TOWER β',area:'Swargate',   pos:[18.5050,73.8558],phones:63800,range:600},
+  {id:2,name:'TOWER γ',area:'Deccan',     pos:[18.5140,73.8580],phones:58400,range:600},
+  {id:3,name:'TOWER δ',area:'FC Road',    pos:[18.5220,73.8655],phones:72100,range:600},
+  {id:4,name:'TOWER ε',area:'Ruby Hall',  pos:[18.5300,73.8715],phones:45600,range:580},
+];
+
+// Traffic congestion spots (simulated density circles)
+const TRAFFIC_SPOTS = [
+  {pos:[18.5000,73.8553],r:120,level:'high',  label:'Katraj Jam'},
+  {pos:[18.5045,73.8558],r:100,level:'med',   label:'Swargate Slow'},
+  {pos:[18.5090,73.8565],r:80, level:'med',   label:'Parvati Slow'},
+  {pos:[18.5140,73.8585],r:140,level:'high',  label:'Deccan Heavy'},
+  {pos:[18.5195,73.8625],r:90, level:'med',   label:'FC Road Slow'},
+  {pos:[18.5240,73.8668],r:110,level:'high',  label:'Bhandarkar Jam'},
+  {pos:[18.5280,73.8708],r:70, level:'low',   label:'Ruby Hall OK'},
+];
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let map, simTimer, routeIdx=0, phase='idle';
+let totalPhones=0, sigOverrides=0, startTime=null, curTower=-1;
+let ambMarker=null, accMarker=null, hospMarker=null;
+let corridorLayer=null, fenceLayer=null, routeLine=null, doneLine=null;
+let towerMarkers=[], towerCircles=[], signalMarkers=[];
+let trafficCircles=[], trafficLabels=[];
+
+// ═══════════════════════════════════════════════════════
+// MAP INIT
+// ═══════════════════════════════════════════════════════
+map = L.map('map',{center:[18.516,73.856],zoom:14,zoomControl:true,attributionControl:false});
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+// ═══════════════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════════════
+function hvs(a,b){
+  const R=6371,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r;
+  const x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function brg(a,b){
+  const r=Math.PI/180,dl=(b[1]-a[1])*r;
+  const y=Math.sin(dl)*Math.cos(b[0]*r);
+  const x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos(dl);
+  return((Math.atan2(y,x)*180/Math.PI)+360)%360;
+}
+function dname(d){
+  if(d<22.5||d>=337.5)return'NORTH';if(d<67.5)return'NE';if(d<112.5)return'EAST';
+  if(d<157.5)return'SE';if(d<202.5)return'SOUTH';if(d<247.5)return'SW';
+  if(d<292.5)return'WEST';return'NW';
+}
+function ts(){const t=new Date();return`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`;}
+function addLog(m,c=''){
+  const el=document.getElementById('log');
+  const d=document.createElement('div');d.className='le';
+  d.innerHTML=`<span class="lt">${ts()}</span><span class="lm ${c}">${m}</span>`;
+  el.prepend(d);if(el.children.length>40)el.lastChild.remove();
+}
+function setAlgo(id,val,col='var(--green)'){const e=document.getElementById(id);if(e){e.textContent=val;e.style.color=col;}}
+function animCBS(){
+  const b=document.getElementById('c-bar');b.style.width='0%';
+  let w=0;const iv=setInterval(()=>{w+=5;b.style.width=w+'%';if(w>=100)clearInterval(iv);},18);
+}
+function setClk(){
+  const t=new Date();
+  document.getElementById('clock').textContent=`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`;
+}
+setInterval(setClk,1000);setClk();
+
+// ═══════════════════════════════════════════════════════
+// ICONS
+// ═══════════════════════════════════════════════════════
+function mkIco(html,sz=[36,36]){return L.divIcon({html,className:'',iconSize:sz,iconAnchor:[sz[0]/2,sz[1]/2]});}
+function ambIco(h=0){return mkIco(`<div style="transform:rotate(${h}deg);width:34px;height:34px;display:flex;align-items:center;justify-content:center"><div style="background:#00ff88;border-radius:4px;padding:2px 5px;box-shadow:0 0 14px #00ff88,0 0 30px rgba(0,255,136,0.4);border:1px solid rgba(0,255,136,0.7)"><span style="font-size:17px;filter:brightness(10)">🚑</span></div></div>`);}
+const accIco=mkIco(`<div style="position:relative;width:38px;height:38px"><div style="position:absolute;inset:0;border-radius:50%;background:rgba(255,34,68,0.12);animation:pra 0.7s infinite alternate"></div><div style="position:absolute;inset:6px;border-radius:50%;background:rgba(255,34,68,0.25);border:2px solid #ff2244"></div><div style="position:absolute;inset:12px;border-radius:50%;background:#ff2244;box-shadow:0 0 14px #ff2244"></div><style>@keyframes pra{from{transform:scale(1);opacity:0.5}to{transform:scale(1.5);opacity:0}}</style></div>`);
+const hospIco=mkIco(`<div style="background:#0077ff;border-radius:4px;padding:2px 5px;box-shadow:0 0 12px #0077ff;border:1px solid rgba(0,119,255,0.7)"><span style="font-size:16px;filter:brightness(10)">🏥</span></div>`,[32,32]);
+function twIco(a){
+  const c=a?'#00ff88':'#1a3a50',g=a?`box-shadow:0 0 10px #00ff88;`:'',an=a?`animation:ptw 0.9s infinite;`:'';
+  return mkIco(`<div style="width:14px;height:14px;border-radius:50%;background:${c};${g}${an}border:2px solid ${a?'rgba(0,255,136,0.5)':'transparent'}"><style>@keyframes ptw{0%,100%{transform:scale(1)}50%{transform:scale(1.6)}}</style></div>`,[14,14]);
+}
+function sigIco(state){
+  const map2={green:'#00ff88',red:'#ff2244',amber:'#ffaa00',grey:'#1a3a50'};
+  const col=map2[state]||map2.grey;
+  const glow=state!=='grey'?`box-shadow:0 0 10px ${col};`:'';
+  const pulse=state==='green'?`animation:ptw 0.8s infinite;`:(state==='amber'?`animation:pamb2 0.5s infinite;`:'');
+  return mkIco(`<div style="width:13px;height:13px;border-radius:50%;background:${col};${glow}${pulse}border:2px solid rgba(255,255,255,0.15)"><style>@keyframes pamb2{0%,100%{opacity:1}50%{opacity:0.3}}</style></div>`,[13,13]);
+}
+
+// ═══════════════════════════════════════════════════════
+// GEO-FENCE RECTANGLE (500m ahead, perpendicular)
+// ═══════════════════════════════════════════════════════
+function geoRect(pos,nxt){
+  const b=brg(pos,nxt)*Math.PI/180, W=0.00038, F=0.0045;
+  const p=b+Math.PI/2;
+  const ll=pos[0],lg=pos[1];
+  const cf=1/Math.cos(ll*Math.PI/180);
+  return[
+    [ll-Math.cos(p)*W,         lg-Math.sin(p)*W*cf],
+    [ll+Math.cos(b)*F-Math.cos(p)*W, lg+Math.sin(b)*F-Math.sin(p)*W*cf],
+    [ll+Math.cos(b)*F+Math.cos(p)*W, lg+Math.sin(b)*F+Math.sin(p)*W*cf],
+    [ll+Math.cos(p)*W,         lg+Math.sin(p)*W*cf],
+  ];
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT STATIC ELEMENTS
+// ═══════════════════════════════════════════════════════
+function initElements(){
+  // Hospital
+  hospMarker=L.marker(HOSPITAL,{icon:hospIco}).addTo(map)
+    .bindTooltip('<b style="color:#0099ff">Ruby Hall Clinic</b><br>Target Hospital · Trauma Unit',{permanent:false});
+
+  // Depot marker
+  L.marker(DEPOT,{icon:mkIco(`<div style="background:#aa44ff;border-radius:3px;padding:2px 5px;box-shadow:0 0 10px #aa44ff;font-family:monospace;font-size:0.6rem;color:white;white-space:nowrap">AMB DEPOT</div>`)}).addTo(map);
+
+  // Route line (dim)
+  routeLine=L.polyline(FULL_ROUTE,{color:'#0a3050',weight:3,opacity:0.5,dashArray:'6,5'}).addTo(map);
+  doneLine=L.polyline([],{color:'#00aa55',weight:4,opacity:0.8}).addTo(map);
+
+  // Towers
+  TOWERS.forEach((tw,i)=>{
+    const m=L.marker(tw.pos,{icon:twIco(false)}).addTo(map)
+      .bindTooltip(`${tw.name} · ${tw.area}<br>${tw.phones.toLocaleString()} phones`,{permanent:false});
+    towerMarkers.push(m);
+    const c=L.circle(tw.pos,{radius:tw.range,color:'#0a2a40',weight:1,fillColor:'#0a2a40',fillOpacity:0.04,dashArray:'5,7'}).addTo(map);
+    towerCircles.push(c);
+  });
+
+  // Traffic density circles (visual heatmap simulation)
+  TRAFFIC_SPOTS.forEach(s=>{
+    const colors={high:'#ff2244',med:'#ffaa00',low:'#00ff88'};
+    const col=colors[s.level];
+    const c=L.circle(s.pos,{radius:s.r,color:col,weight:1,fillColor:col,fillOpacity:0.18,dashArray:''}).addTo(map);
+    trafficCircles.push(c);
+    const lbl=L.marker(s.pos,{icon:mkIco(`<div style="background:rgba(3,10,15,0.8);border:1px solid ${col};border-radius:3px;padding:1px 5px;font-size:0.55rem;color:${col};white-space:nowrap">${s.label}</div>`)}).addTo(map);
+    trafficLabels.push(lbl);
+  });
+
+  // Signals on map & left panel
+  const sl=document.getElementById('sig-list');
+  const scl=document.getElementById('sc-list');
+  SIGNALS.forEach((sig,i)=>{
+    const m=L.marker(sig.pos,{icon:sigIco('grey')}).addTo(map)
+      .bindTooltip(`🚦 ${sig.name}`,{permanent:false});
+    signalMarkers.push(m);
+    // Left panel row
+    const d=document.createElement('div');d.className='sig-row';d.id=`sr${i}`;
+    d.innerHTML=`<div class="sig-dot grey" id="sd${i}"></div><div style="flex:1"><div style="color:#8ab8c8;font-size:0.6rem">${sig.name}</div></div><div class="sig-time" id="st${i}">—</div>`;
+    sl.appendChild(d);
+    // Right panel signal control
+    const d2=document.createElement('div');d2.className='sc-row';
+    d2.innerHTML=`<span class="sc-name" style="font-size:0.58rem">${sig.name.split(' ')[0]}</span><span class="sc-state r" id="sc${i}">NORMAL</span>`;
+    scl.appendChild(d2);
+  });
+  // Tower left panel
+  const tl=document.getElementById('tw-list');
+  TOWERS.forEach((tw,i)=>{
+    const d=document.createElement('div');d.className='tw-row';d.id=`tr${i}`;
+    d.innerHTML=`<div class="tw-dot grey" id="td${i}"></div><div style="flex:1"><div style="color:#8ab8c8;font-size:0.6rem">${tw.name}</div><div style="color:#3a6a80;font-size:0.55rem">${tw.area}</div></div><div style="color:var(--accent);font-size:0.58rem" id="tp${i}">—</div>`;
+    tl.appendChild(d);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// SIGNAL OVERRIDE LOGIC
+// ═══════════════════════════════════════════════════════
+function updateSignals(ambPos, ambIdx){
+  const LOOKAHEAD=3; // pre-clear 3 signals ahead
+  let overrideCount=0;
+  SIGNALS.forEach((sig,i)=>{
+    const distToAmb=hvs(ambPos,sig.pos)*1000; // meters
+    const isAhead=sig.index > ambIdx;
+    const isNearby=distToAmb<900;
+    const isPassed=sig.index<=ambIdx;
+
+    let state='grey';
+    if(isPassed){
+      // Restore signal behind ambulance
+      state='red'; // back to normal red
+      setSignalUI(i,'red','RESTORED',false);
+    } else if(isNearby && isAhead){
+      // Override to GREEN for ambulance
+      state='green';
+      overrideCount++;
+      const countdown=Math.round(distToAmb/13); // rough seconds
+      setSignalUI(i,'green',`OVERRIDE ✓`,true);
+      addLog(`Signal OVERRIDE → ${sig.name}: FORCE GREEN`,`ok`);
+    } else if(sig.index <= ambIdx+LOOKAHEAD*2 && isAhead){
+      // Pre-clear signals further ahead
+      state='amber';
+      setSignalUI(i,'amber','PRE-CLEAR','');
+    } else {
+      // Normal state
+      state=sig.normal;
+      setSignalUI(i,sig.normal,'NORMAL',false);
+    }
+    signalMarkers[i].setIcon(sigIco(state));
+  });
+  sigOverrides=overrideCount;
+  document.getElementById('ts-sig').textContent=overrideCount;
+  document.getElementById('m-sg').textContent=overrideCount;
+}
+
+function setSignalUI(i,state,label,isOverride){
+  const row=document.getElementById(`sr${i}`);
+  const dot=document.getElementById(`sd${i}`);
+  const timeEl=document.getElementById(`st${i}`);
+  const sc=document.getElementById(`sc${i}`);
+  if(!row) return;
+  row.className=`sig-row ${state}-sig`;
+  dot.className=`sig-dot ${state==='green'?'g':state==='red'?'r':state==='amber'?'a':'grey'}`;
+  if(timeEl) timeEl.textContent=label;
+  if(sc){
+    sc.textContent=isOverride?'OVERRIDE':label==='RESTORED'?'RESTORED':'NORMAL';
+    sc.className=`sc-state ${isOverride?'ovr':state==='red'?'r':'g'}`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// TOWER LOGIC
+// ═══════════════════════════════════════════════════════
+function updateTowers(ambPos){
+  let active=-1;
+  TOWERS.forEach((tw,i)=>{
+    const d=hvs(ambPos,tw.pos)*1000;
+    if(d<tw.range) active=i;
+  });
+  if(active!==curTower){
+    curTower=active;
+    TOWERS.forEach((tw,i)=>{
+      const isAct=i===active;
+      towerMarkers[i].setIcon(twIco(isAct));
+      towerCircles[i].setStyle(isAct?{color:'#00ff88',fillColor:'#00ff88',fillOpacity:0.07,weight:1.5,dashArray:''}:{color:'#0a2a40',fillColor:'#0a2a40',fillOpacity:0.04,weight:1,dashArray:'5,7'});
+      const row=document.getElementById(`tr${i}`);
+      const dot=document.getElementById(`td${i}`);
+      const ph=document.getElementById(`tp${i}`);
+      if(row) row.className=`tw-row${isAct?' act':''}`;
+      if(dot) dot.className=`tw-dot ${isAct?'g':'grey'}`;
+      if(ph) ph.textContent=isAct?tw.phones.toLocaleString():'—';
+      if(isAct){
+        totalPhones+=tw.phones;
+        const lat=Math.round(38+Math.random()*55);
+        document.getElementById('c-tw').textContent=tw.name;
+        document.getElementById('c-ph').textContent=tw.phones.toLocaleString();
+        document.getElementById('c-lt').textContent=`${lat}ms`;
+        document.getElementById('c-mt').textContent='CLEAR_LANE_AHEAD';
+        document.getElementById('ts-ph').textContent=Math.round(totalPhones/1000)+'k';
+        document.getElementById('m-ph').textContent=Math.round(totalPhones/1000)+'k';
+        animCBS();
+        addLog(`CBS → ${tw.name} (${tw.area}): ${tw.phones.toLocaleString()} phones alerted`,'ok');
+      }
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// TRAFFIC ANIMATION (clear as ambulance passes)
+// ═══════════════════════════════════════════════════════
+function updateTraffic(ambPos,pct){
+  let cleared=0;
+  TRAFFIC_SPOTS.forEach((s,i)=>{
+    const d=hvs(ambPos,s.pos)*1000;
+    if(d<500){
+      // Ambulance is near → traffic clears
+      trafficCircles[i].setStyle({fillOpacity:0.04,color:'#00ff88',fillColor:'#00ff88'});
+      cleared++;
+    } else {
+      const colors={high:'#ff2244',med:'#ffaa00',low:'#00ff88'};
+      trafficCircles[i].setStyle({fillOpacity:0.18,color:colors[s.level],fillColor:colors[s.level]});
+    }
+  });
+  const tc=Math.min(100,Math.round(pct*1.1));
+  document.getElementById('ts-tc').textContent=tc+'%';
+  document.getElementById('m-tc').textContent=tc;
+  document.getElementById('tcp').textContent=tc+'%';
+  document.getElementById('tcf').style.width=tc+'%';
+}
+
+// ═══════════════════════════════════════════════════════
+// MOVE AMBULANCE
+// ═══════════════════════════════════════════════════════
+function moveAmb(){
+  if(routeIdx>=FULL_ROUTE.length-1){arriveHosp();return;}
+  const pos=FULL_ROUTE[routeIdx];
+  const nxt=FULL_ROUTE[Math.min(routeIdx+1,FULL_ROUTE.length-1)];
+  const h=brg(pos,nxt);
+  const spd=38+Math.random()*20;
+  const remDist=hvs(pos,HOSPITAL);
+  const etaMin=Math.max(1,Math.round((remDist/(spd/60))));
+  const pct=Math.round(routeIdx/(FULL_ROUTE.length-1)*100);
+
+  // Update ambulance marker
+  if(ambMarker) map.removeLayer(ambMarker);
+  ambMarker=L.marker(pos,{icon:ambIco(h-90),zIndexOffset:2000}).addTo(map);
+
+  // Done trail
+  doneLine.setLatLngs(FULL_ROUTE.slice(0,routeIdx+1));
+
+  // Geo-fence rectangle
+  if(fenceLayer) map.removeLayer(fenceLayer);
+  fenceLayer=L.polygon(geoRect(pos,nxt),{color:'#ffaa00',weight:1.5,fillColor:'#ffaa00',fillOpacity:0.07,dashArray:'5,4'}).addTo(map)
+    .bindTooltip('📡 CBS GEO-FENCE · 500m corridor ahead',{permanent:false});
+
+  // Signal control
+  updateSignals(pos,routeIdx);
+  // Tower CBS
+  updateTowers(pos);
+  // Traffic
+  updateTraffic(pos,pct);
+  // Pan
+  map.panTo(pos,{animate:true,duration:0.5});
+
+  // Algorithm pulse every few steps
+  if(routeIdx%3===0) setAlgo('al-h',`${remDist.toFixed(2)}km`,'var(--green)');
+  if(routeIdx%5===0) setAlgo('al-g','ACTIVE','var(--amber)');
+  if(routeIdx%4===0) setAlgo('al-s',`${sigOverrides} overrides`,'var(--accent)');
+  if(routeIdx%6===0) setAlgo('al-t',`${pct}% clear`,'var(--green)');
+
+  // UI
+  document.getElementById('a-spd').textContent=`${Math.round(spd)} km/h`;
+  document.getElementById('a-hdg').textContent=dname(h);
+  document.getElementById('a-dst').textContent=`${remDist.toFixed(2)} km`;
+  document.getElementById('a-alg').textContent='Dijkstra+A*+Floyd-W';
+  document.getElementById('ts-spd').textContent=Math.round(spd)+' km/h';
+  document.getElementById('ts-eta').textContent=`${etaMin}m`;
+  document.getElementById('m-spd').textContent=Math.round(spd);
+  document.getElementById('pp').textContent=pct+'%';
+  document.getElementById('pf').style.width=pct+'%';
+  const cbsp=Math.min(100,pct+10);
+  document.getElementById('cbsp').textContent=cbsp+'%';
+  document.getElementById('cbspf').style.width=cbsp+'%';
+
+  routeIdx++;
+  simTimer=setTimeout(moveAmb,STEP_MS);
+}
+
+// ═══════════════════════════════════════════════════════
+// PHASES
+// ═══════════════════════════════════════════════════════
+function setPhase(txt,col='var(--amber)'){
+  const pb=document.getElementById('pb');
+  pb.textContent=txt;pb.style.borderColor=col;pb.style.color=col;
+}
+
+function phase1(){
+  setPhase('⚡ PHASE 1 — ACCIDENT DETECTED & SOS CONFIRMED','var(--red)');
+  document.getElementById('ts-sys').textContent='ACTIVE';
+  document.getElementById('startbtn').style.display='none';
+
+  accMarker=L.marker(ACCIDENT,{icon:accIco,zIndexOffset:1500}).addTo(map);
+
+  document.getElementById('i-type').textContent='Road Accident (Bike-Truck)';
+  document.getElementById('i-loc').textContent='Katraj, NH-48 KM 12';
+  document.getElementById('i-sev').textContent='CRITICAL';
+  document.getElementById('i-vic').textContent='2 Victims — Unconscious';
+  document.getElementById('sbadge').style.display='inline-block';
+  setAlgo('al-k','RUNNING…','var(--amber)');
+  addLog('🚨 Crash detected — sensor fusion (G-force 5.2)','al');
+  addLog('Auto-SOS triggered — victims unconscious','al');
+  addLog('GPS triangulated: 18.4990°N, 73.8552°E','hi');
+
+  map.flyTo(ACCIDENT,15,{animate:true,duration:1.2});
+
+  setTimeout(()=>{
+    setAlgo('al-k','AMB-301 → 2.1km ✓','var(--green)');
+    addLog('Nearest ambulance: AMB-301 (2.1km away)','ok');
+    setTimeout(phase2,1400);
+  },2000);
+}
+
+function phase2(){
+  setPhase('🗺 PHASE 2 — ROUTE COMPUTED (Dijkstra + A* + Floyd-Warshall)','var(--green)');
+  setAlgo('al-d','RUNNING…','var(--amber)');setAlgo('al-a','RUNNING…','var(--amber)');setAlgo('al-f','RUNNING…','var(--amber)');
+  addLog('Dijkstra: Computing shortest path graph…','hi');
+  addLog('A*: Heuristic overlay on traffic-weighted map…','hi');
+
+  // Draw corridor
+  const W=0.00036;
+  const fwd=[],bk=[];
+  ROUTE_FROM.forEach((pt,i)=>{
+    const nxt=ROUTE_FROM[Math.min(i+1,ROUTE_FROM.length-1)];
+    const b=brg(pt,nxt)*Math.PI/180,p=b+Math.PI/2;
+    const cf=1/Math.cos(pt[0]*Math.PI/180);
+    fwd.push([pt[0]+Math.cos(p)*W,pt[1]+Math.sin(p)*W*cf]);
+  });
+  for(let i=ROUTE_FROM.length-1;i>=0;i--){
+    const pt=ROUTE_FROM[i],nxt=ROUTE_FROM[Math.min(i+1,ROUTE_FROM.length-1)];
+    const b=brg(pt,nxt)*Math.PI/180,p=b+Math.PI/2;
+    const cf=1/Math.cos(pt[0]*Math.PI/180);
+    bk.push([pt[0]-Math.cos(p)*W,pt[1]-Math.sin(p)*W*cf]);
+  }
+  corridorLayer=L.polygon([...fwd,...bk],{color:'#00ffe7',weight:1.5,fillColor:'#00ffe7',fillOpacity:0.07,dashArray:'4,6'}).addTo(map)
+    .bindPopup('<span style="color:var(--accent)">✅ GREEN CORRIDOR ACTIVE<br>Dijkstra + A* Optimal Path<br>Floyd-Warshall Traffic Matrix</span>');
+
+  setTimeout(()=>{
+    setAlgo('al-d','OPTIMAL PATH ✓','var(--green)');
+    setAlgo('al-a','HEURISTIC ✓','var(--green)');
+    setAlgo('al-f','MATRIX DONE ✓','var(--green)');
+    corridorLayer.openPopup();
+    addLog('✅ Green corridor established (3.4km)','ok');
+    addLog('Traffic signal override system ARMED','ok');
+    document.getElementById('astatus').style.display='inline-block';
+    setTimeout(()=>{corridorLayer.closePopup();phase3();},1600);
+  },2200);
+}
+
+function phase3(){
+  setPhase('🚑 PHASE 3 — AMBULANCE EN ROUTE · SIGNALS OVERRIDING','var(--amber)');
+  setAlgo('al-h','ACTIVE','var(--amber)');setAlgo('al-g','ACTIVE','var(--amber)');
+  setAlgo('al-s','ARMED','var(--accent)');setAlgo('al-t','MONITORING','var(--accent)');
+
+  // Place ambulance at depot
+  ambMarker=L.marker(DEPOT,{icon:ambIco(0),zIndexOffset:2000}).addTo(map);
+  startTime=Date.now();
+  routeIdx=0;
+
+  addLog('AMB-301 ACTIVATED — siren + lights ON','ok');
+  addLog('Signal override system ENGAGING…','am');
+
+  map.flyTo(DEPOT,14,{animate:true,duration:1.0});
+  setTimeout(()=>{
+    setPhase('🟢 PHASE 3 — SIGNALS OVERRIDING · CBS BROADCASTING','var(--green)');
+    moveAmb();
+  },800);
+}
+
+function arriveHosp(){
+  clearTimeout(simTimer);
+  setPhase('🏥 ARRIVED — PATIENT HANDOFF TO RUBY HALL CLINIC','var(--accent)');
+  if(ambMarker) map.removeLayer(ambMarker);
+  ambMarker=L.marker(HOSPITAL,{icon:ambIco(0),zIndexOffset:2000}).addTo(map);
+  if(fenceLayer) map.removeLayer(fenceLayer);
+  doneLine.setLatLngs(FULL_ROUTE);
+
+  // Restore all signals
+  SIGNALS.forEach((_,i)=>setSignalUI(i,'green','RESTORED',false));
+
+  setAlgo('al-d','DONE ✓','var(--green)');setAlgo('al-a','DONE ✓','var(--green)');
+  setAlgo('al-f','DONE ✓','var(--green)');setAlgo('al-h','DONE ✓','var(--green)');
+  setAlgo('al-g','DONE ✓','var(--green)');setAlgo('al-k','DONE ✓','var(--green)');
+  setAlgo('al-s','DONE ✓','var(--green)');setAlgo('al-t','DONE ✓','var(--green)');
+
+  addLog('✅ AMB-301 arrived at Ruby Hall Clinic','ok');
+  addLog('Patient transferred to trauma bay','ok');
+  addLog('All signals restored to normal','hi');
+  addLog('CBS broadcasts terminated','hi');
+
+  map.flyTo(HOSPITAL,16,{animate:true,duration:1.5});
+
+  setTimeout(()=>{
+    const elapsed=Math.max(1,Math.round((Date.now()-startTime)/60000));
+    document.getElementById('s-t').textContent=elapsed;
+    document.getElementById('s-p').textContent=Math.round(totalPhones/1000)+'k';
+    document.getElementById('s-sg').textContent=sigOverrides+SIGNALS.length;
+    document.getElementById('sov').classList.add('show');
+  },2500);
+}
+
+// ═══════════════════════════════════════════════════════
+// START / RESET
+// ═══════════════════════════════════════════════════════
+function startSim(){
+  if(phase!=='idle') return;
+  phase='running';
+  initElements();
+  setTimeout(phase1,500);
+}
+
+function resetSim(){
+  clearTimeout(simTimer);
+  phase='idle';routeIdx=0;totalPhones=0;sigOverrides=0;startTime=null;curTower=-1;
+
+  [ambMarker,accMarker,hospMarker,corridorLayer,fenceLayer,routeLine,doneLine]
+    .forEach(l=>{if(l&&map.hasLayer(l))map.removeLayer(l);});
+  towerMarkers.forEach(m=>{if(map.hasLayer(m))map.removeLayer(m);});
+  towerCircles.forEach(c=>{if(map.hasLayer(c))map.removeLayer(c);});
+  signalMarkers.forEach(m=>{if(map.hasLayer(m))map.removeLayer(m);});
+  trafficCircles.forEach(c=>{if(map.hasLayer(c))map.removeLayer(c);});
+  trafficLabels.forEach(l=>{if(map.hasLayer(l))map.removeLayer(l);});
+  towerMarkers=[];towerCircles=[];signalMarkers=[];trafficCircles=[];trafficLabels=[];
+  document.getElementById('sig-list').innerHTML='';
+  document.getElementById('tw-list').innerHTML='';
+  document.getElementById('sc-list').innerHTML='';
+  document.getElementById('log').innerHTML='';
+  document.getElementById('sov').classList.remove('show');
+  document.getElementById('startbtn').style.display='block';
+  document.getElementById('sbadge').style.display='none';
+  document.getElementById('astatus').style.display='none';
+  setPhase('AWAITING SIMULATION START','var(--amber)');
+  document.getElementById('ts-sys').textContent='STANDBY';
+  document.getElementById('ts-sig').textContent='0';
+  document.getElementById('ts-ph').textContent='0';
+  document.getElementById('ts-tc').textContent='0%';
+  document.getElementById('ts-eta').textContent='—';
+  document.getElementById('ts-spd').textContent='0 km/h';
+  document.getElementById('pp').textContent='0%';document.getElementById('pf').style.width='0%';
+  document.getElementById('tcp').textContent='0%';document.getElementById('tcf').style.width='0%';
+  document.getElementById('cbsp').textContent='0%';document.getElementById('cbspf').style.width='0%';
+  ['i-type','i-loc','i-sev','i-vic','a-spd','a-hdg','a-dst','a-alg',
+   'c-tw','c-ph','c-lt','c-mt','m-spd','m-ph','m-sg','m-tc',
+   's-t','s-p','s-sg'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='—';});
+  ['al-d','al-a','al-f','al-h','al-g','al-k','al-s','al-t'].forEach(id=>{
+    const e=document.getElementById(id);if(e){e.textContent='IDLE';e.style.color='#c8e6f0';}
+  });
+  map.setView([18.516,73.856],14,{animate:true});
+}
+
+
+// ═══════════════════════════════════════════════════════
+// SIREN DETECTION MODULE
+// ═══════════════════════════════════════════════════════
+const SIREN_API    = 'http://localhost:8000';
+const CONF_THRESH  = 0.80;
+const GREEN_SEC    = 20;
+const LANES        = ['Lane 1','Lane 2','Lane 3','Lane 4'];
+
+let sirenLanes = LANES.map((name, i) => ({
+  name, idx: i,
+  sigState: 'red',
+  detection: 'idle',
+  confidence: 0,
+  greenLeft: 0,
+  greenInterval: null,
+  mediaStream: null,
+  mediaRecorder: null,
+  chunks: [],
+  micActive: false,
+}));
+
+let backendOnline = false;
+let cctvOpen = false;
+
+// ── Toggle CCTV panel ────────────────────────────────────
+function toggleCCTV() {
+  cctvOpen = !cctvOpen;
+  const grid = document.getElementById('cctv-grid');
+  const arrow = document.getElementById('cctv-arrow');
+  if (cctvOpen) {
+    grid.style.display = 'grid';
+    arrow.classList.add('open');
+    buildCCTVCards();
+  } else {
+    grid.style.display = 'none';
+    arrow.classList.remove('open');
+  }
+}
+
+// ── Build CCTV lane cards ─────────────────────────────────
+function buildCCTVCards() {
+  const grid = document.getElementById('cctv-grid');
+  if (grid.children.length > 0) return; // already built
+  sirenLanes.forEach((lane, i) => {
+    const card = document.createElement('div');
+    card.className = 'cctv-card lane-red';
+    card.id = `cctv-card-${i}`;
+    card.innerHTML = `
+      <div class="cctv-header">
+        <span class="cctv-name">${lane.name.toUpperCase()}</span>
+        <div style="display:flex;align-items:center;gap:3px;">
+          <span class="cctv-timer" id="cctv-timer-${i}"></span>
+          <div class="cctv-sig red" id="cctv-sig-${i}"></div>
+        </div>
+      </div>
+      <div class="cctv-video-wrap" id="cctv-wrap-${i}" onclick="triggerFile(${i})" title="Click to upload video/audio">
+        <video id="cctv-video-${i}" autoplay muted playsinline></video>
+        <div class="cctv-placeholder" id="cctv-ph-${i}">
+          <span style="font-size:0.65rem;">📷</span>
+          <span style="font-size:0.42rem;color:#2a5a70;">CLICK TO UPLOAD</span>
+        </div>
+        <div class="cctv-scanline"></div>
+        <div class="cctv-corner tl"></div><div class="cctv-corner tr"></div>
+        <div class="cctv-corner bl"></div><div class="cctv-corner br"></div>
+        <div class="cctv-rec"><div class="cctv-rec-dot"></div>LIVE</div>
+      </div>
+      <div class="cctv-status">
+        <span class="det" id="cctv-det-${i}">👂 Listening...</span>
+      </div>
+      <div class="cctv-actions">
+        <button class="cctv-btn" onclick="event.stopPropagation();triggerFile(${i})">📁 FILE</button>
+        <button class="cctv-btn" id="cctv-mic-${i}" onclick="event.stopPropagation();toggleMic(${i})">🎤 MIC</button>
+        <button class="cctv-btn" onclick="event.stopPropagation();triggerWebcam(${i})">📹 CAM</button>
+      </div>
+      <input type="file" id="cctv-file-${i}" accept="audio/*,video/*" style="display:none"
+        onchange="onFileChosen(${i},this.files[0])">
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ── Backend health polling ────────────────────────────────
+async function checkBackend() {
+  try {
+    const r = await fetch(`${SIREN_API}/health`, {signal: AbortSignal.timeout(2000)});
+    const j = await r.json();
+    backendOnline = j.status === 'online';
+    const badge = document.getElementById('backend-badge');
+    if (!badge) return;
+    if (backendOnline && j.model_loaded) {
+      badge.textContent = '● MODEL READY';
+      badge.style.color = 'var(--green)';
+      badge.style.borderColor = 'var(--green)';
+    } else if (backendOnline) {
+      badge.textContent = '⚠ NO MODEL';
+      badge.style.color = 'var(--amber)';
+      badge.style.borderColor = 'var(--amber)';
+    } else {
+      badge.textContent = '● OFFLINE';
+      badge.style.color = '#3a6a80';
+      badge.style.borderColor = '#3a6a80';
+    }
+  } catch {
+    backendOnline = false;
+  }
+}
+
+// ── File upload ───────────────────────────────────────────
+function triggerFile(idx) {
+  document.getElementById(`cctv-file-${idx}`).click();
+}
+
+function onFileChosen(idx, file) {
+  if (!file) return;
+  const lane = sirenLanes[idx];
+  // If it's a video, show preview
+  if (file.type.startsWith('video/')) {
+    const video = document.getElementById(`cctv-video-${idx}`);
+    const ph = document.getElementById(`cctv-ph-${idx}`);
+    video.src = URL.createObjectURL(file);
+    video.classList.add('active');
+    video.play();
+    if (ph) ph.classList.add('hidden');
+  }
+  setDetStatus(idx, '🔍 Analysing...', 'var(--accent)');
+  addLog(`📁 ${lane.name}: Processing ${file.name}`, 'hi');
+  sendFileToBackend(file, idx);
+}
+
+async function sendFileToBackend(file, idx) {
+  if (!backendOnline) {
+    simulateDetection(idx);
+    return;
+  }
+  try {
+    const form = new FormData();
+    // Blobs from MediaRecorder have no .name — give them an explicit filename
+    // so the backend can detect the format (.webm → audio conversion path).
+    // Real File objects already have a proper .name.
+    let filename = file.name || 'audio.webm';
+    let mimeType = file.type || 'audio/webm';
+    // Ensure the blob is labelled as audio/webm, not video/webm
+    // (MediaRecorder always produces audio-only webm from mic/cam audio tracks)
+    if (!file.name && mimeType.startsWith('video/')) mimeType = 'audio/webm';
+    const blob = file instanceof Blob && !(file instanceof File)
+      ? new Blob([file], {type: mimeType})
+      : file;
+    form.append('file', blob, filename);
+    form.append('lane', sirenLanes[idx].name);
+    const r = await fetch(`${SIREN_API}/predict_siren`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!r.ok) {
+      const errText = await r.text().catch(() => '');
+      throw new Error(`HTTP ${r.status}: ${errText.slice(0,120)}`);
+    }
+    handleResult(idx, await r.json());
+  } catch(e) {
+    addLog(`❌ ${sirenLanes[idx].name}: ${e.message}`, 'al');
+    setDetStatus(idx, '❌ Retry...', 'var(--red)');
+  }
+}
+
+// ── Microphone ─────────────────────────────────────────────
+async function toggleMic(idx) {
+  const lane = sirenLanes[idx];
+  const btn = document.getElementById(`cctv-mic-${idx}`);
+  if (lane.micActive) {
+    // Stop
+    if (lane.mediaStream) lane.mediaStream.getTracks().forEach(t => t.stop());
+    lane.mediaStream = null; lane.mediaRecorder = null; lane.micActive = false;
+    btn.textContent = '🎤 MIC'; btn.classList.remove('mic-active');
+    setDetStatus(idx, '👂 Listening...', '#3a6a80');
+    addLog(`🎤 ${lane.name}: Mic stopped`, 'hi');
+    return;
+  }
+  try {
+    lane.mediaStream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    lane.micActive = true;
+    btn.textContent = '⏹ STOP'; btn.classList.add('mic-active');
+    setDetStatus(idx, '🎤 Recording...', 'var(--accent)');
+    addLog(`🎤 ${lane.name}: Mic active — streaming`, 'ok');
+
+    // Pick best supported MIME — opus inside webm is widely supported
+    const MIME = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm')
+      ? 'audio/webm'
+      : 'audio/ogg';
+
+    const record = () => {
+      if (!lane.micActive) return;
+      const mr = new MediaRecorder(lane.mediaStream, {mimeType: MIME});
+      lane.chunks = [];
+      mr.ondataavailable = e => { if (e.data.size > 0) lane.chunks.push(e.data); };
+      mr.onstop = () => {
+        if (lane.chunks.length > 0) {
+          // Always name it audio.webm so backend routes to convert_to_wav()
+          const blob = new File(lane.chunks, 'audio.webm', {type: 'audio/webm'});
+          sendFileToBackend(blob, idx);
+        }
+        if (lane.micActive) setTimeout(record, 500);
+      };
+      // 2-second chunks; use timeslice to guarantee data events fire
+      mr.start(500);
+      setTimeout(() => { if (mr.state === 'recording') mr.stop(); }, 2000);
+    };
+    record();
+  } catch(e) {
+    addLog(`❌ Mic denied: ${e.message}`, 'al');
+  }
+}
+
+// ── Webcam live feed ──────────────────────────────────────
+async function triggerWebcam(idx) {
+  const lane = sirenLanes[idx];
+  const video = document.getElementById(`cctv-video-${idx}`);
+  const ph = document.getElementById(`cctv-ph-${idx}`);
+  try {
+    // Stop existing stream if any
+    if (lane.mediaStream && !lane.micActive) {
+      lane.mediaStream.getTracks().forEach(t => t.stop());
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({video:true, audio:true});
+    lane.mediaStream = stream;
+    video.srcObject = stream;
+    video.classList.add('active');
+    if (ph) ph.classList.add('hidden');
+    video.play();
+    setDetStatus(idx, '📹 Live feed', 'var(--accent)');
+    addLog(`📹 ${lane.name}: Webcam connected`, 'ok');
+
+    // Start recording audio from webcam stream for detection
+    const audioTrack = stream.getAudioTracks()[0];
+    if (audioTrack) {
+      const audioStream = new MediaStream([audioTrack]);
+      const CAM_MIME = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : 'audio/webm';
+      const recordContinuous = () => {
+        if (!lane.mediaStream) return;
+        const mr = new MediaRecorder(audioStream, {mimeType: CAM_MIME});
+        const chunks = [];
+        mr.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        mr.onstop = () => {
+          if (chunks.length > 0) {
+            const blob = new File(chunks, 'audio.webm', {type: 'audio/webm'});
+            sendFileToBackend(blob, idx);
+          }
+          if (lane.mediaStream) setTimeout(recordContinuous, 500);
+        };
+        mr.start(500);
+        setTimeout(() => { if (mr.state === 'recording') mr.stop(); }, 2000);
+      };
+      recordContinuous();
+    }
+  } catch(e) {
+    addLog(`❌ Camera denied: ${e.message}`, 'al');
+  }
+}
+
+// ── Handle prediction result ──────────────────────────────
+function handleResult(idx, data) {
+  const cls = data.class;
+  const conf = data.confidence;
+  const lane = sirenLanes[idx];
+  lane.detection = cls; lane.confidence = conf;
+
+  if ((cls === 'ambulance' || cls === 'firetruck') && conf >= CONF_THRESH) {
+    const emoji = cls === 'ambulance' ? '🚑' : '🚒';
+    setDetStatus(idx, `${emoji} ${cls.toUpperCase()}!`, 'var(--green)');
+    addLog(`${emoji} SIREN DETECTED — ${lane.name} — ${(conf*100).toFixed(0)}% confidence`, 'ok');
+    activateGreen(idx, cls, conf);
+  } else {
+    setDetStatus(idx, cls === 'background' ? '🔇 Clear' : `👂 ${(conf*100).toFixed(0)}%`, '#4a7a90');
+  }
+}
+
+// ── Simulate detection (when backend offline, for demo) ───
+function simulateDetection(idx) {
+  setTimeout(() => {
+    const r = Math.random();
+    if (r > 0.6) {
+      handleResult(idx, {class:'ambulance', confidence:0.85 + Math.random()*0.12});
+    } else {
+      handleResult(idx, {class:'background', confidence:0.92});
+      setDetStatus(idx, '🔇 Clear (demo)', '#4a7a90');
+    }
+  }, 800 + Math.random()*600);
+}
+
+// ── Green corridor activation ─────────────────────────────
+function activateGreen(detIdx, cls, conf) {
+  // Clear all timers
+  sirenLanes.forEach((l, i) => {
+    if (l.greenInterval) { clearInterval(l.greenInterval); l.greenInterval = null; }
+    l.sigState = i === detIdx ? 'green' : 'red';
+    updateCardSignal(i);
+  });
+
+  const lane = sirenLanes[detIdx];
+  lane.greenLeft = GREEN_SEC;
+  updateTimerDisplay(detIdx);
+
+  lane.greenInterval = setInterval(() => {
+    lane.greenLeft--;
+    updateTimerDisplay(detIdx);
+    if (lane.greenLeft <= 0) {
+      clearInterval(lane.greenInterval); lane.greenInterval = null;
+      sirenLanes.forEach((l, i) => { l.sigState = 'red'; updateCardSignal(i); });
+      hideSirenAlert();
+      const timerEl = document.getElementById(`cctv-timer-${detIdx}`);
+      if (timerEl) timerEl.textContent = '';
+      addLog(`✅ ${lane.name}: Green expired — all signals restored`, 'ok');
+    }
+  }, 1000);
+
+  showSirenAlert(lane.name, cls, conf);
+}
+
+function updateTimerDisplay(idx) {
+  const el = document.getElementById(`cctv-timer-${idx}`);
+  if (el) el.textContent = sirenLanes[idx].greenLeft > 0 ? `${sirenLanes[idx].greenLeft}s` : '';
+}
+
+function updateCardSignal(idx) {
+  const card = document.getElementById(`cctv-card-${idx}`);
+  const sig = document.getElementById(`cctv-sig-${idx}`);
+  if (!card || !sig) return;
+  const isGreen = sirenLanes[idx].sigState === 'green';
+  card.className = `cctv-card ${isGreen ? 'lane-green' : 'lane-red'}`;
+  sig.className = `cctv-sig ${isGreen ? 'green' : 'red'}`;
+}
+
+// ── Alert banner ──────────────────────────────────────────
+function showSirenAlert(laneName, cls, conf) {
+  const el = document.getElementById('siren-alert');
+  if (!el) return;
+  const emoji = cls === 'ambulance' ? '🚑' : '🚒';
+  const label = cls === 'ambulance' ? 'Ambulance' : 'Fire Truck';
+  el.innerHTML = `${emoji}&nbsp;&nbsp;<b>${label} detected in ${laneName}</b>&nbsp;&nbsp;— Priority Green Activated&nbsp;&nbsp;<span style="color:var(--accent)">[${(conf*100).toFixed(0)}% conf]</span>`;
+  el.style.display = 'block';
+}
+
+function hideSirenAlert() {
+  const el = document.getElementById('siren-alert');
+  if (el) el.style.display = 'none';
+}
+
+// ── Detection status helper ───────────────────────────────
+function setDetStatus(idx, text, color) {
+  const el = document.getElementById(`cctv-det-${idx}`);
+  if (el) { el.textContent = text; el.style.color = color; }
+}
+
+// ── Init ──────────────────────────────────────────────────
+checkBackend();
+setInterval(checkBackend, 8000);
+
+
+// ═══════════════════════════════════════════════════════
+// CHOWK JUNCTION SIMULATION MODULE — v2 (fully fixed)
+// ═══════════════════════════════════════════════════════
+
+const TRAFFIC_WS_URL = 'ws://localhost:8000/ws/traffic';
+const TRIGGER_API    = 'http://localhost:8000/trigger_emergency';
+let   chowkWS        = null;
+
+// ── Canvas & state ────────────────────────────────────────────────────────────
+let chowkCanvas, chowkCtx;
+let chowkAnimFrame = null;
+let chowkTime = 0;
+let chowkState = 'NORMAL_TRAFFIC';
+let chowkSignals = { N:'red', S:'red', E:'green', W:'green', DP:'red', PX:'amber' };
+let dividerOpen = false;
+let emergencyActive = false;
+let demoRunning = false;
+
+// Ambulance animation object
+let ambVehicle = null;
+/*  ambVehicle = {
+      x, y           — current position on canvas
+      vx, vy         — velocity per frame
+      angle          — heading in radians
+      phase          — 'approach' | 'crossing' | 'clearing' | 'gone'
+      vehicle        — 'ambulance' | 'firetruck'
+      alpha          — opacity 0→1 fade-in
+      sirenPhase     — for light flicker
+      crossX, crossY — target during divider crossing
+      clearX, clearY — target after crossing
+    }
+*/
+
+// Normal traffic cars
+let normalCars = [];
+
+// ── Open / Close ──────────────────────────────────────────────────────────────
+function openChowk() {
+  document.getElementById('chowk-modal').classList.add('show');
+  // Wait one frame for display:flex to take effect, then read real dimensions
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      initChowkCanvas();
+      connectTrafficWS();
+    });
+  });
+}
+
+function closeChowk() {
+  document.getElementById('chowk-modal').classList.remove('show');
+  if (chowkAnimFrame) { cancelAnimationFrame(chowkAnimFrame); chowkAnimFrame = null; }
+}
+
+// ── Inject topbar button ──────────────────────────────────────────────────────
+(function injectChowkBtn() {
+  const sysBadge = document.getElementById('sys-badge');
+  if (!sysBadge) return;
+  const btn = document.createElement('button');
+  btn.id = 'chowk-btn';
+  btn.textContent = '🚦 CHOWK SIM';
+  btn.onclick = openChowk;
+  sysBadge.parentElement.insertBefore(btn, sysBadge);
+})();
+
+// ── WebSocket ─────────────────────────────────────────────────────────────────
+function connectTrafficWS() {
+  if (chowkWS && chowkWS.readyState <= 1) return;
+  const badge = document.getElementById('ws-badge');
+  try {
+    chowkWS = new WebSocket(TRAFFIC_WS_URL);
+    chowkWS.onopen = () => {
+      if (badge) { badge.textContent = '◉ WS LIVE'; badge.style.color = 'var(--green)'; badge.style.borderColor = 'var(--green)'; }
+      chowkLog('WebSocket connected to RAKSHAK traffic controller', 'ok');
+      chowkWS._ping = setInterval(() => { if (chowkWS.readyState === 1) chowkWS.send('ping'); }, 20000);
+    };
+    chowkWS.onmessage = e => { try { handleTrafficEvent(JSON.parse(e.data)); } catch(ex) {} };
+    chowkWS.onclose = () => {
+      if (badge) { badge.textContent = '◌ WS OFFLINE'; badge.style.color = '#3a6a80'; badge.style.borderColor = '#3a6a80'; }
+      clearInterval(chowkWS._ping);
+      setTimeout(connectTrafficWS, 5000);
+    };
+    chowkWS.onerror = () => chowkWS.close();
+  } catch(e) {
+    chowkLog('WebSocket unavailable — offline demo mode active', 'am');
+  }
+}
+
+// ── Traffic event handler ─────────────────────────────────────────────────────
+function handleTrafficEvent(data) {
+  if (data.type === 'pong') return;
+  if (data.type !== 'traffic_event') return;
+  applyChowkState(data.state, data.signals || {}, data);
+}
+
+function applyChowkState(state, sigs, data) {
+  const prevState = chowkState;
+  chowkState = state;
+  // Merge signals (only update keys provided)
+  if (Object.keys(sigs).length > 0) chowkSignals = { ...chowkSignals, ...sigs };
+  dividerOpen    = (chowkSignals['DP'] === 'green');
+  emergencyActive = ['EMERGENCY_OVERRIDE_ACTIVE','AMBULANCE_PASSING_DIVIDER','AMBULANCE_DETECTED'].includes(state);
+
+  // Update UI panels
+  updateStateMachineUI(state);
+  updateChowkSignalPanel(chowkSignals);
+  updateChowkStatus(state, data);
+
+  // ── Ambulance animation triggers ──────────────────────────────────────────
+  if (state === 'AMBULANCE_DETECTED' && !ambVehicle) {
+    // Spawn immediately when detected — approach phase
+    spawnAmbulance(data.lane || 'Lane 1', data.vehicle || 'ambulance', 'approach');
+  }
+  if (state === 'AMBULANCE_PASSING_DIVIDER' && ambVehicle) {
+    // Divider is now open — if ambulance is at divider, start lateral crossing
+    if (ambVehicle.phase === 'approach' || ambVehicle.phase === 'wait') {
+      ambVehicle.phase = 'wait';
+      ambVehicle.waitFrames = 0;
+    }
+  }
+  if (state === 'AMBULANCE_CLEARED' && ambVehicle) {
+    if (ambVehicle.phase !== 'clearing' && ambVehicle.phase !== 'gone') {
+      ambVehicle.phase = 'clearing';
+      ambVehicle.vx = ambVehicle.cfg.clear_vx;
+      ambVehicle.vy = ambVehicle.cfg.clear_vy;
+      ambVehicle.angle = ambVehicle.cfg.clearAngle;
+    }
+  }
+  if (state === 'NORMAL_TRAFFIC') {
+    // Fade out ambulance
+    if (ambVehicle) ambVehicle.phase = 'gone';
+    setTimeout(() => { ambVehicle = null; }, 1500);
+    // Restart normal cars if they got stuck
+    normalCars.forEach(c => { c.stopped = false; });
+  }
+
+  // Overlay message
+  const ov = document.getElementById('chowk-overlay-msg');
+  if (ov) ov.style.display = emergencyActive ? 'block' : 'none';
+
+  // Log both places
+  const logCls = stateToLogClass(state);
+  chowkLog((data.message || state).slice(0, 120), logCls);
+  addLog(`🚦 CHOWK → ${state}: ${(data.message || '').slice(0,60)}`, logCls);
+}
+
+function stateToLogClass(s) {
+  if (s === 'AMBULANCE_DETECTED' || s === 'EMERGENCY_OVERRIDE_ACTIVE') return 'al';
+  if (s === 'AMBULANCE_PASSING_DIVIDER') return 'am';
+  if (s === 'AMBULANCE_CLEARED' || s === 'NORMAL_TRAFFIC') return 'ok';
+  return 'hi';
+}
+
+// ── State machine node highlight ──────────────────────────────────────────────
+const SM_STATES = [
+  'NORMAL_TRAFFIC','AMBULANCE_DETECTED','EMERGENCY_OVERRIDE_ACTIVE',
+  'AMBULANCE_PASSING_DIVIDER','AMBULANCE_CLEARED','RETURN_TO_NORMAL'
+];
+
+function updateStateMachineUI(currentState) {
+  const idx = SM_STATES.indexOf(currentState);
+  SM_STATES.forEach((s, i) => {
+    const node = document.getElementById(`sm-${s}`);
+    if (!node) return;
+    node.classList.remove('active','done');
+    if (s === currentState) node.classList.add('active');
+    else if (i < idx) node.classList.add('done');
+    const arrow = document.getElementById(`sma-${i+1}`);
+    if (arrow) arrow.classList.toggle('active', i < idx);
+  });
+}
+
+// ── Signal panel ──────────────────────────────────────────────────────────────
+function updateChowkSignalPanel(sigs) {
+  Object.entries(sigs).forEach(([id, st]) => {
+    const row    = document.getElementById(`csig-${id}`);
+    const lamp   = document.getElementById(`clamp-${id}`);
+    const stEl   = document.getElementById(`cstate-${id}`);
+    if (!row || !lamp || !stEl) return;
+    row.className  = `chowk-sig-row${st === 'green' ? ' sig-green' : st === 'amber' ? ' sig-amber' : st === 'red' ? ' sig-red' : ''}`;
+    lamp.className = `chowk-sig-lamp ${st}`;
+    stEl.className = `chowk-sig-state ${st}`;
+    stEl.textContent = id === 'DP'
+      ? (st === 'green' ? 'OPEN ✓' : st === 'amber' ? 'OPENING…' : 'CLOSED')
+      : st.toUpperCase();
+  });
+}
+
+// ── Status panel ──────────────────────────────────────────────────────────────
+function updateChowkStatus(state, data) {
+  const set = (id, val, cls) => {
+    const el = document.getElementById(id); if (!el) return;
+    el.textContent = val;
+    if (cls !== undefined) el.className = `cst-val ${cls}`;
+  };
+  const isEmg = emergencyActive;
+  const isPas = state === 'AMBULANCE_PASSING_DIVIDER';
+  set('cst-state',    state.replace(/_/g,' '), isEmg ? 'red' : state === 'AMBULANCE_CLEARED' ? 'green' : '');
+  if (data.vehicle && data.vehicle !== 'none') set('cst-vehicle', data.vehicle.toUpperCase(), '');
+  if (data.lane)       set('cst-lane', data.lane, '');
+  if (data.confidence) set('cst-conf', `${(data.confidence*100).toFixed(0)}%`, 'green');
+  set('cst-override', isEmg ? 'YES ✓' : 'NO', isEmg ? 'red' : 'green');
+  set('cst-divider',  isPas ? 'OPEN ✓' : isEmg ? 'OPENING…' : 'CLOSED', isPas ? 'green' : '');
+  set('cst-allred',   isEmg ? 'YES ✓' : 'NO', isEmg ? 'red' : '');
+  set('cst-msg',      data.message || '—', '');
+}
+
+// ── Chowk log ─────────────────────────────────────────────────────────────────
+function chowkLog(msg, cls = '') {
+  const el = document.getElementById('chowk-log-entries');
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = 'chowk-log-entry';
+  const t = new Date();
+  const ts = `${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`;
+  d.innerHTML = `<span class="chowk-log-t">${ts}</span><span class="chowk-log-m ${cls}">${msg}</span>`;
+  el.prepend(d);
+  if (el.children.length > 40) el.lastChild.remove();
+}
+
+// ── Demo trigger ──────────────────────────────────────────────────────────────
+async function triggerChowkDemo() {
+  if (demoRunning) return;
+
+  // Try backend — but ALWAYS run local visual sequence regardless
+  try {
+    const lane = ['Lane 1','Lane 2','Lane 3','Lane 4'][Math.floor(Math.random()*4)];
+    const vehicle = Math.random() > 0.3 ? 'ambulance' : 'firetruck';
+    await fetch(`${TRIGGER_API}?lane=${encodeURIComponent(lane)}&vehicle=${vehicle}&confidence=0.96`, {
+      method: 'POST', signal: AbortSignal.timeout(2000)
+    });
+    chowkLog(`Backend triggered: ${vehicle} in ${lane}`, 'ok');
+  } catch { /* offline — no problem */ }
+
+  // Always run the local visual sequence (backend WS may or may not arrive)
+  runLocalDemoSequence();
+}
+
+async function runLocalDemoSequence() {
+  if (demoRunning) return;
+  demoRunning = true;
+
+  const lane    = ['Lane 1','Lane 2','Lane 3','Lane 4'][Math.floor(Math.random()*4)];
+  const vehicle = Math.random() > 0.3 ? 'ambulance' : 'firetruck';
+
+  const steps = [
+    {
+      delay: 0,
+      state: 'AMBULANCE_DETECTED',
+      sigs:  {N:'red',S:'red',E:'red',W:'red',DP:'red',PX:'red'},
+      msg:   `🎙 Siren detected in ${lane} — confidence 94%. Preparing emergency override.`,
+    },
+    {
+      delay: 2500,
+      state: 'EMERGENCY_OVERRIDE_ACTIVE',
+      sigs:  {N:'red',S:'red',E:'red',W:'red',DP:'amber',PX:'red'},
+      msg:   '🚨 ALL SIGNALS FORCED RED — Emergency override active. Divider pass clearing.',
+    },
+    {
+      delay: 2000,
+      state: 'AMBULANCE_PASSING_DIVIDER',
+      sigs:  {N:'red',S:'red',E:'red',W:'red',DP:'green',PX:'red'},
+      msg:   '🔀 Divider pass OPEN — Ambulance crossing to opposite lane through divider.',
+    },
+    {
+      delay: 5000,
+      state: 'AMBULANCE_CLEARED',
+      sigs:  {N:'red',S:'red',E:'red',W:'red',DP:'red',PX:'red'},
+      msg:   '✅ Ambulance cleared chowk successfully. All signals holding RED.',
+    },
+    {
+      delay: 3000,
+      state: 'RETURN_TO_NORMAL',
+      sigs:  {N:'red',S:'red',E:'red',W:'red',DP:'red',PX:'red'},
+      msg:   '🔄 Returning to normal signal cycle — ramp-up in 4 seconds.',
+    },
+    {
+      delay: 4000,
+      state: 'NORMAL_TRAFFIC',
+      sigs:  {N:'green',S:'red',E:'red',W:'red',DP:'red',PX:'amber'},
+      msg:   '🚦 Normal traffic cycle resumed. All clear.',
+    },
+  ];
+
+  for (const step of steps) {
+    await new Promise(r => setTimeout(r, step.delay));
+    applyChowkState(step.state, step.sigs, {
+      message: step.msg, vehicle, lane,
+      confidence: 0.94, extra: {}, signals: step.sigs,
+    });
+  }
+
+  demoRunning = false;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CANVAS ANIMATION
+// ══════════════════════════════════════════════════════════════════════════════
+
+function initChowkCanvas() {
+  chowkCanvas = document.getElementById('chowk-canvas');
+  if (!chowkCanvas) return;
+  chowkCtx = chowkCanvas.getContext('2d');
+
+  // Read real CSS size AFTER modal is visible
+  const wrap = document.getElementById('chowk-canvas-wrap');
+  const W = wrap ? wrap.clientWidth  : 480;
+  const H = wrap ? wrap.clientHeight : 400;
+  chowkCanvas.width  = W || 480;
+  chowkCanvas.height = H || 400;
+
+  initNormalCars();
+  if (chowkAnimFrame) cancelAnimationFrame(chowkAnimFrame);
+  chowkTime = 0;
+  animLoop();
+}
+
+function animLoop() {
+  chowkAnimFrame = requestAnimationFrame(animLoop);
+  chowkTime++;
+  if (!chowkCtx || !chowkCanvas) return;
+  const W  = chowkCanvas.width, H = chowkCanvas.height;
+  const cx = W / 2, cy = H / 2;
+  const ctx = chowkCtx;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#030a0f';
+  ctx.fillRect(0, 0, W, H);
+
+  drawRoad(ctx, W, H, cx, cy);
+  drawDivider(ctx, W, H, cx, cy);
+  drawSignalLights(ctx, W, H, cx, cy);
+  updateAndDrawCars(ctx, W, H, cx, cy);
+  if (ambVehicle) updateAndDrawAmb(ctx, W, H, cx, cy);
+  drawCrossingGuide(ctx, W, H, cx, cy);
+  drawHUD(ctx, W, H, cx, cy);
+}
+
+// ── Crossing path guide — shows the ambulance's intended route ────────────────
+function drawCrossingGuide(ctx, W, H, cx, cy) {
+  if (!ambVehicle) return;
+  const amb = ambVehicle;
+  const c   = amb.cfg;
+  const showGuide = ['approach','wait','lateral'].includes(amb.phase);
+  if (!showGuide) return;
+
+  ctx.save();
+  const alpha = amb.phase === 'lateral' ? 0.9 : 0.45;
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = '#00ffe7';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 5]);
+
+  // Draw the L-shaped path: straight → lateral → straight
+  // straight segment to divider opening
+  ctx.beginPath();
+  ctx.moveTo(amb.x, amb.y);
+  // endpoint of approach
+  const mid_x = c.stopX !== null ? c.stopX : amb.x;
+  const mid_y = c.stopY !== null ? c.stopY : amb.y;
+  ctx.lineTo(mid_x, mid_y);
+  ctx.stroke();
+
+  // lateral segment through divider
+  ctx.beginPath();
+  ctx.moveTo(mid_x, mid_y);
+  const lat_x = c.crossDestX !== null ? c.crossDestX : mid_x;
+  const lat_y = c.crossDestY !== null ? c.crossDestY : mid_y;
+  ctx.lineTo(lat_x, lat_y);
+  ctx.stroke();
+
+  // onward segment (short preview, dashed)
+  ctx.beginPath();
+  ctx.moveTo(lat_x, lat_y);
+  ctx.lineTo(lat_x + c.clear_vx * 40, lat_y + c.clear_vy * 40);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Arrow head at lateral destination
+  drawArrow(ctx, '#00ffe7', lat_x, lat_y, c.clearAngle, 8);
+
+  // Label: "WRONG WAY →"
+  if (amb.phase === 'lateral' || amb.phase === 'wait') {
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = '#ff2244';
+    ctx.font = 'bold 9px Share Tech Mono, monospace';
+    ctx.textAlign = 'center';
+    const lx = (mid_x + lat_x) / 2;
+    const ly = (mid_y + lat_y) / 2 - 8;
+    ctx.fillText('DIVIDER CROSSING', lx, ly);
+    ctx.fillStyle = '#ffaa00';
+    ctx.font = '8px Share Tech Mono, monospace';
+    ctx.fillText('WRONG WAY — PRIORITY', lx, ly + 11);
+  }
+  ctx.restore();
+}
+
+function drawArrow(ctx, color, x, y, angle, size) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(size, 0);
+  ctx.lineTo(-size * 0.6, -size * 0.5);
+  ctx.lineTo(-size * 0.6,  size * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// ── HUD overlay text during emergency ─────────────────────────────────────────
+function drawHUD(ctx, W, H, cx, cy) {
+  if (!emergencyActive) return;
+  ctx.save();
+
+  // Top banner
+  const blink = Math.sin(chowkTime * 0.15) > 0;
+  if (blink) {
+    ctx.fillStyle = 'rgba(255,34,68,0.12)';
+    ctx.fillRect(0, 0, W, 22);
+    ctx.fillStyle = '#ff2244';
+    ctx.font = 'bold 9px Orbitron, Share Tech Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚠  EMERGENCY OVERRIDE ACTIVE — ALL SIGNALS RED  ⚠', cx, 14);
+  }
+
+  // Phase label bottom-left
+  const phaseLabels = {
+    'approach': '→ AMBULANCE APPROACHING DIVIDER',
+    'wait':     '⟳ AMBULANCE WAITING AT DIVIDER OPENING',
+    'lateral':  '⇄ CROSSING TO OPPOSITE LANE',
+    'clearing': '↑ RACING THROUGH JUNCTION ON WRONG WAY',
+    'gone':     '✓ CLEARED',
+  };
+  if (ambVehicle) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(4, H - 22, W - 8, 18);
+    ctx.fillStyle = '#00ffe7';
+    ctx.font = '8px Share Tech Mono, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(phaseLabels[ambVehicle.phase] || ambVehicle.phase, 8, H - 9);
+  }
+  ctx.restore();
+}
+
+// ── Road ──────────────────────────────────────────────────────────────────────
+function drawRoad(ctx, W, H, cx, cy) {
+  const R = 72;  // half-road width
+
+  // Road fill
+  ctx.fillStyle = '#0b1825';
+  ctx.fillRect(cx - R, 0, R*2, H);       // vertical road
+  ctx.fillRect(0, cy - R, W, R*2);       // horizontal road
+  ctx.fillStyle = '#0e2030';
+  ctx.fillRect(cx - R, cy - R, R*2, R*2); // intersection box
+
+  // Lane dashes — vertical (left of divider)
+  ctx.strokeStyle = '#1a3545'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([14, 10]);
+  // Left lane (going down): cx-36
+  line(ctx, cx - 36, 0,      cx - 36, cy - R);
+  line(ctx, cx - 36, cy + R, cx - 36, H);
+  // Right lane (going up): cx+36  — right of divider, different colour
+  ctx.strokeStyle = '#152a3a';
+  line(ctx, cx + 36, 0,      cx + 36, cy - R);
+  line(ctx, cx + 36, cy + R, cx + 36, H);
+  // Horizontal lanes
+  ctx.strokeStyle = '#1a3545';
+  line(ctx, 0,      cy - 36, cx - R, cy - 36);
+  line(ctx, cx + R, cy - 36, W,      cy - 36);
+  line(ctx, 0,      cy + 36, cx - R, cy + 36);
+  line(ctx, cx + R, cy + 36, W,      cy + 36);
+  ctx.setLineDash([]);
+
+  // Road edges
+  ctx.strokeStyle = '#204858'; ctx.lineWidth = 1.5;
+  line(ctx, cx - R, 0, cx - R, H);
+  line(ctx, cx + R, 0, cx + R, H);
+  line(ctx, 0, cy - R, W, cy - R);
+  line(ctx, 0, cy + R, W, cy + R);
+
+  // Zebra crossings
+  ctx.fillStyle = 'rgba(180,220,240,0.06)';
+  for (let i = 0; i < 6; i++) {
+    ctx.fillRect(cx - R + 2, cy - R - 26 + i * 5, R*2 - 4, 3);  // north
+    ctx.fillRect(cx - R + 2, cy + R +  2 + i * 5, R*2 - 4, 3);  // south
+    ctx.fillRect(cx - R - 26 + i * 5, cy - R + 2, 3, R*2 - 4);  // west
+    ctx.fillRect(cx + R +  2 + i * 5, cy - R + 2, 3, R*2 - 4);  // east
+  }
+
+  // Direction arrows
+  ctx.fillStyle = 'rgba(0,255,231,0.08)';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('↓', cx - 18, 30);
+  ctx.fillText('↑', cx + 18, H - 20);
+  ctx.fillText('→', 28,      cy - 18);
+  ctx.fillText('←', W - 28,  cy + 18);
+}
+
+function line(ctx, x1, y1, x2, y2) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+
+// ── Divider ───────────────────────────────────────────────────────────────────
+function drawDivider(ctx, W, H, cx, cy) {
+  const R = 72, DW = 6;
+  // Opening is in the middle of the vertical road, centred on the intersection
+  const openTop    = cy - 44;
+  const openBottom = cy + 44;
+
+  // Top segment (above opening)
+  ctx.fillStyle = '#1a3a50';
+  ctx.fillRect(cx - DW/2, 0, DW, openTop);
+  // Bottom segment (below opening)
+  ctx.fillRect(cx - DW/2, openBottom, DW, H - openBottom);
+
+  // Opening gap
+  if (dividerOpen) {
+    // Green animated dashes showing the open gap
+    ctx.strokeStyle = 'rgba(0,255,136,0.7)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(cx, openTop); ctx.lineTo(cx, openBottom); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // "OPEN" label
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,255,136,0.9)';
+    ctx.font = 'bold 10px Share Tech Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('OPEN', cx, cy);
+    ctx.restore();
+
+    // Animated chevron moving through the gap
+    const phase = ((chowkTime % 50) / 50);
+    const gy = openTop + (openBottom - openTop) * phase;
+    ctx.globalAlpha = 0.8 - phase * 0.6;
+    ctx.fillStyle = '#00ff88';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('→', cx + 10, gy);
+    ctx.globalAlpha = 1;
+  } else {
+    // Bollard markers on divider
+    ctx.fillStyle = '#0d2535';
+    for (let y2 = 14; y2 < openTop - 8; y2 += 16) ctx.fillRect(cx - DW/2, y2, DW, 4);
+    for (let y2 = openBottom + 8; y2 < H - 10; y2 += 16) ctx.fillRect(cx - DW/2, y2, DW, 4);
+
+    // "DIVIDER" label at gap (closed)
+    ctx.fillStyle = 'rgba(26,58,80,0.8)';
+    ctx.font = '8px Share Tech Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('DIVIDER', cx, cy - 2);
+    ctx.fillText('OPENING', cx, cy + 9);
+  }
+}
+
+// ── Traffic signal lights ─────────────────────────────────────────────────────
+function drawSignalLights(ctx, W, H, cx, cy) {
+  const R = 72;
+  // Position of each signal pole relative to intersection corners
+  const poles = {
+    N:  [cx + R + 14, cy - R - 16],
+    S:  [cx - R - 14, cy + R + 16],
+    E:  [cx + R + 14, cy + R + 16],
+    W:  [cx - R - 14, cy - R - 16],
+    DP: [cx + 22,     cy - 50    ],
+    PX: [cx - R - 24, cy         ],
+  };
+  const cols = { red:'#ff2244', green:'#00ff88', amber:'#ffaa00', grey:'#152535' };
+  const labels = { N:'N', S:'S', E:'E', W:'W', DP:'DP', PX:'🚶' };
+  const pulse = (chowkTime % 24) / 24;   // 0..1
+
+  Object.entries(poles).forEach(([id, [px, py]]) => {
+    const st  = chowkSignals[id] || 'grey';
+    const col = cols[st] || cols.grey;
+    const lit = st !== 'grey';
+
+    // Pole
+    ctx.strokeStyle = '#0a2030'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(px, py + 14); ctx.lineTo(px, py + 26); ctx.stroke();
+
+    // Housing box
+    ctx.fillStyle = '#050f18';
+    ctx.strokeStyle = '#0a2540';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.rect(px - 9, py - 12, 18, 24);
+    ctx.fill(); ctx.stroke();
+
+    // Three bulb slots (red top, amber mid, green bottom) — only light the active one
+    const slotColors = ['#ff2244','#ffaa00','#00ff88'];
+    const activeSlot = st === 'red' ? 0 : st === 'amber' ? 1 : st === 'green' ? 2 : -1;
+    slotColors.forEach((sc, si) => {
+      const by = py - 6 + si * 7;
+      const active = si === activeSlot;
+      ctx.beginPath(); ctx.arc(px, by, 4, 0, Math.PI*2);
+      ctx.fillStyle = active ? sc : '#0a1a25';
+      if (active) {
+        ctx.shadowBlur = 8 + pulse * 8; ctx.shadowColor = sc;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
+    // ID label
+    ctx.fillStyle = '#4a7a90';
+    ctx.font = '7px Share Tech Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(labels[id], px, py + 22);
+  });
+}
+
+// ── Normal cars ───────────────────────────────────────────────────────────────
+function initNormalCars() {
+  if (!chowkCanvas) return;
+  const W = chowkCanvas.width, H = chowkCanvas.height;
+  const cx = W/2, cy = H/2;
+  normalCars = [
+    // Going south (left lane of vertical road)
+    { x:cx-20, y:40,    vx:0,    vy:0.9,  lane:'N', color:'#1a3a60', stopped:false },
+    { x:cx-20, y:110,   vx:0,    vy:0.85, lane:'N', color:'#152a50', stopped:false },
+    { x:cx-20, y:-30,   vx:0,    vy:0.95, lane:'N', color:'#1e4070', stopped:false },
+    // Going north (right lane, right of divider)
+    { x:cx+20, y:H-50,  vx:0,    vy:-0.8, lane:'S', color:'#3a1a60', stopped:false },
+    { x:cx+20, y:H-120, vx:0,    vy:-0.9, lane:'S', color:'#2a1550', stopped:false },
+    // Going east (bottom of horiz road)
+    { x:30,    y:cy+20, vx:0.8,  vy:0,    lane:'W', color:'#1a4020', stopped:false },
+    { x:100,   y:cy+20, vx:0.75, vy:0,    lane:'W', color:'#153020', stopped:false },
+    // Going west (top of horiz road)
+    { x:W-40,  y:cy-20, vx:-0.85,vy:0,    lane:'E', color:'#402018', stopped:false },
+    { x:W-110, y:cy-20, vx:-0.8, vy:0,    lane:'E', color:'#301510', stopped:false },
+  ];
+}
+
+function updateAndDrawCars(ctx, W, H, cx, cy) {
+  const R = 72;
+  normalCars.forEach(car => {
+    const distToCx = Math.hypot(car.x - cx, car.y - cy);
+    // Stop if emergency + approaching intersection
+    const approaching = (
+      (car.lane === 'N' && car.y > cy - R - 50 && car.y < cy - R + 10) ||
+      (car.lane === 'S' && car.y < cy + R + 50 && car.y > cy + R - 10) ||
+      (car.lane === 'W' && car.x > cx - R - 50 && car.x < cx - R + 10) ||
+      (car.lane === 'E' && car.x < cx + R + 50 && car.x > cx + R - 10)
+    );
+    car.stopped = emergencyActive && approaching;
+
+    if (!car.stopped) {
+      car.x += car.vx;
+      car.y += car.vy;
+    }
+
+    // Wrap around screen edges
+    if (car.x >  W + 25) car.x = -25;
+    if (car.x < -25)     car.x = W + 25;
+    if (car.y >  H + 25) car.y = -25;
+    if (car.y < -25)     car.y = H + 25;
+
+    const angle = Math.atan2(car.vy, car.vx);
+    drawCar(ctx, car.x, car.y, angle, car.color, car.stopped, 'car');
+  });
+}
+
+// ── Ambulance update & draw ───────────────────────────────────────────────────
+function spawnAmbulance(lane, vehicle, phase) {
+  if (!chowkCanvas) return;
+  const W = chowkCanvas.width, H = chowkCanvas.height;
+  const cx = W/2, cy = H/2;
+  const R = 72;
+  const OPEN_CY = cy; // divider opening is at vertical centre
+
+  /*
+    ROAD LAYOUT (top-down):
+    ┌──────────────────────────────────┐
+    │  Vertical road = cx±72           │
+    │  Left  lane (going DOWN): cx-20  │
+    │  Divider at cx (with opening)    │
+    │  Right lane (going UP):   cx+20  │
+    │                                  │
+    │  Horizontal road = cy±72         │
+    │  Top    lane (going RIGHT): cy-20│
+    │  Bottom lane (going LEFT):  cy+20│
+    └──────────────────────────────────┘
+
+    DIVIDER CROSSING CONCEPT:
+    Ambulance is going the WRONG WAY to reach destination faster.
+    It uses the gap in the divider to cross to the ONCOMING lane.
+
+    Lane 1 = starts top, goes DOWN (left side cx-20) →
+             reaches divider opening at cy → turns RIGHT (lateral) →
+             now on RIGHT side cx+20 → continues DOWN through junction → exits bottom
+
+    Lane 2 = starts bottom, goes UP (right side cx+20) →
+             reaches divider opening at cy → turns LEFT (lateral) →
+             now on LEFT side cx-20 → continues UP through junction → exits top
+
+    Lane 3 = starts left, goes RIGHT (bottom half cy+20) →
+             reaches divider opening at cx → turns UP (lateral) →
+             now on top half cy-20 → continues RIGHT → exits right
+
+    Lane 4 = starts right, goes LEFT (top half cy-20) →
+             reaches divider opening at cx → turns DOWN (lateral) →
+             now on bottom half cy+20 → continues LEFT → exits left
+  */
+
+  const spd = 1.8;
+  const configs = {
+    'Lane 1': {
+      // Comes from TOP, going DOWN on LEFT lane (cx-20)
+      x: cx - 20, y: -30, angle: Math.PI/2,
+      // Approach: move straight down to divider opening
+      approach_vx: 0, approach_vy: spd,
+      // Stop just above opening
+      stopY: OPEN_CY - 80, stopX: null,
+      // Lateral cross: move RIGHT from cx-20 to cx+20 through divider
+      cross_vx: spd, cross_vy: 0, crossAngle: 0,
+      crossDestX: cx + 22, crossDestY: null,
+      // After cross: continue DOWN on right lane
+      clear_vx: 0, clear_vy: spd, clearAngle: Math.PI/2,
+    },
+    'Lane 2': {
+      // Comes from BOTTOM, going UP on RIGHT lane (cx+20)
+      x: cx + 20, y: H + 30, angle: -Math.PI/2,
+      approach_vx: 0, approach_vy: -spd,
+      stopY: OPEN_CY + 80, stopX: null,
+      // Lateral cross: move LEFT from cx+20 to cx-20
+      cross_vx: -spd, cross_vy: 0, crossAngle: Math.PI,
+      crossDestX: cx - 22, crossDestY: null,
+      clear_vx: 0, clear_vy: -spd, clearAngle: -Math.PI/2,
+    },
+    'Lane 3': {
+      // Comes from LEFT, going RIGHT on BOTTOM lane (cy+20)
+      x: -30, y: cy + 20, angle: 0,
+      approach_vx: spd, approach_vy: 0,
+      stopY: null, stopX: OPEN_CY - 80,
+      // Lateral cross: move UP from cy+20 to cy-20
+      cross_vx: 0, cross_vy: -spd, crossAngle: -Math.PI/2,
+      crossDestX: null, crossDestY: cy - 22,
+      clear_vx: spd, clear_vy: 0, clearAngle: 0,
+    },
+    'Lane 4': {
+      // Comes from RIGHT, going LEFT on TOP lane (cy-20)
+      x: W + 30, y: cy - 20, angle: Math.PI,
+      approach_vx: -spd, approach_vy: 0,
+      stopY: null, stopX: OPEN_CY + 80,
+      // Lateral cross: move DOWN from cy-20 to cy+20
+      cross_vx: 0, cross_vy: spd, crossAngle: Math.PI/2,
+      crossDestX: null, crossDestY: cy + 22,
+      clear_vx: -spd, clear_vy: 0, clearAngle: Math.PI,
+    },
+  };
+
+  const c = configs[lane] || configs['Lane 2'];
+  ambVehicle = {
+    x: c.x, y: c.y,
+    vx: c.approach_vx, vy: c.approach_vy,
+    angle: c.angle,
+    phase: 'approach',
+    vehicle: vehicle || 'ambulance',
+    lane, cfg: c,
+    alpha: 0, sirenPhase: 0,
+    crossProgress: 0,   // 0→1 during lateral crossing
+    waitFrames: 0,      // brief pause at divider before crossing
+  };
+}
+
+function updateAndDrawAmb(ctx, W, H, cx, cy) {
+  const amb = ambVehicle;
+  const c   = amb.cfg;
+  const R   = 72;
+
+  amb.sirenPhase = (amb.sirenPhase + 0.18) % (Math.PI * 2);
+  amb.alpha = Math.min(1, amb.alpha + 0.05);
+
+  // ══════════════════════════════════════════════════════════════════════
+  // PHASE 1 — APPROACH: race toward intersection, stop at ZEBRA LINE
+  //   Stop point is cy-R-8 (above intersection) or cy+R+8 (below), etc.
+  //   The ambulance NEVER enters the intersection box during approach.
+  // ══════════════════════════════════════════════════════════════════════
+  if (amb.phase === 'approach') {
+    const spd_approach = emergencyActive ? 1.9 : 1.1;
+    amb.x += c.approach_vx * spd_approach;
+    amb.y += c.approach_vy * spd_approach;
+
+    // Hard clamp at zebra/stop line — DO NOT enter intersection
+    if (c.stopY !== null) {
+      if (c.approach_vy > 0 && amb.y >= c.stopY) amb.y = c.stopY;
+      if (c.approach_vy < 0 && amb.y <= c.stopY) amb.y = c.stopY;
+    }
+    if (c.stopX !== null) {
+      if (c.approach_vx > 0 && amb.x >= c.stopX) amb.x = c.stopX;
+      if (c.approach_vx < 0 && amb.x <= c.stopX) amb.x = c.stopX;
+    }
+
+    // If divider is now open AND we've reached the stop line → go to wait
+    const atStopY = c.stopY !== null && (
+      (c.approach_vy > 0 && amb.y >= c.stopY - 2) ||
+      (c.approach_vy < 0 && amb.y <= c.stopY + 2)
+    );
+    const atStopX = c.stopX !== null && (
+      (c.approach_vx > 0 && amb.x >= c.stopX - 2) ||
+      (c.approach_vx < 0 && amb.x <= c.stopX + 2)
+    );
+    if (dividerOpen && (atStopY || atStopX)) {
+      amb.phase = 'wait';
+      amb.waitFrames = 0;
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // PHASE 2 — WAIT: sits at zebra line, siren flashing, then crosses
+  //   Ambulance stays PUT at stop line. After ~20 frames, turns 90°
+  //   and begins lateral crossing through divider opening.
+  // ══════════════════════════════════════════════════════════════════════
+  if (amb.phase === 'wait') {
+    // No movement — stay exactly at stop line
+    if (c.stopY !== null) {
+      if (c.approach_vy > 0) amb.y = c.stopY;
+      else                    amb.y = c.stopY;
+    }
+    if (c.stopX !== null) {
+      if (c.approach_vx > 0) amb.x = c.stopX;
+      else                    amb.x = c.stopX;
+    }
+    amb.waitFrames++;
+    if (amb.waitFrames > 22) {
+      amb.phase = 'lateral';
+      amb.lateralStartX = undefined;
+      amb.lateralStartY = undefined;
+      amb.angle = c.crossAngle;
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // PHASE 3 — LATERAL: cross through the divider opening sideways
+  //           This is the KEY visual — ambulance moves PERPENDICULAR
+  //           to its original direction of travel through the gap
+  // ══════════════════════════════════════════════════════════════════════
+  if (amb.phase === 'lateral') {
+    amb.x += c.cross_vx * 1.4;
+    amb.y += c.cross_vy * 1.4;
+    // Track progress from where lateral crossing actually started
+    if (amb.lateralStartX === undefined) {
+      amb.lateralStartX = amb.x;
+      amb.lateralStartY = amb.y;
+    }
+    const totalDist = c.cross_vx !== 0
+      ? Math.abs((c.crossDestX || cx - 22) - amb.lateralStartX)
+      : Math.abs((c.crossDestY || cy - 22) - amb.lateralStartY);
+    const travelDist = c.cross_vx !== 0
+      ? Math.abs(amb.x - amb.lateralStartX)
+      : Math.abs(amb.y - amb.lateralStartY);
+    amb.crossProgress = totalDist > 0 ? Math.min(1, travelDist / totalDist) : 0;
+
+    // Check if reached opposite lane target
+    const reachedX = c.crossDestX !== null && (
+      (c.cross_vx > 0 && amb.x >= c.crossDestX) ||
+      (c.cross_vx < 0 && amb.x <= c.crossDestX)
+    );
+    const reachedY = c.crossDestY !== null && (
+      (c.cross_vy > 0 && amb.y >= c.crossDestY) ||
+      (c.cross_vy < 0 && amb.y <= c.crossDestY)
+    );
+    if (reachedX || reachedY) {
+      if (c.crossDestX !== null) amb.x = c.crossDestX;
+      if (c.crossDestY !== null) amb.y = c.crossDestY;
+      amb.phase = 'clearing';
+      amb.vx = c.clear_vx;
+      amb.vy = c.clear_vy;
+      amb.angle = c.clearAngle;
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // PHASE 4 — CLEARING: now on OPPOSITE/WRONG lane, racing through junction
+  // ══════════════════════════════════════════════════════════════════════
+  if (amb.phase === 'clearing') {
+    amb.x += c.clear_vx * 2.4;
+    amb.y += c.clear_vy * 2.4;
+  }
+
+  // ══════════════════════════════════════════════════════════════════════
+  // PHASE 5 — GONE: fade out
+  // ══════════════════════════════════════════════════════════════════════
+  if (amb.phase === 'gone') {
+    amb.alpha -= 0.05;
+    amb.x += c.clear_vx;
+    amb.y += c.clear_vy;
+  }
+
+  // Remove when off-screen during clearing/gone
+  const offScreen = amb.x > W + 80 || amb.x < -80 || amb.y > H + 80 || amb.y < -80;
+  if (offScreen && (amb.phase === 'clearing' || amb.phase === 'gone' || amb.alpha <= 0)) {
+    ambVehicle = null;
+    return;
+  }
+
+  // ── Draw ───────────────────────────────────────────────────────────────────
+  if (amb.alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, amb.alpha);
+  ctx.translate(amb.x, amb.y);
+  ctx.rotate(amb.angle);
+
+  const isAmb = amb.vehicle !== 'firetruck';
+  const bodyCol = isAmb ? '#00e878' : '#ff6600';
+  const glowCol = isAmb ? '#00ff88' : '#ff7722';
+
+  // Siren glow pulse
+  const sirenR = 16 + Math.sin(amb.sirenPhase) * 7;
+  const grd = ctx.createRadialGradient(0, 0, 2, 0, 0, sirenR);
+  grd.addColorStop(0, `${glowCol}55`);
+  grd.addColorStop(1, `${glowCol}00`);
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(0, 0, sirenR, 0, Math.PI*2); ctx.fill();
+
+  // Speed trail (3 fading lines behind vehicle)
+  ctx.strokeStyle = `${glowCol}40`;
+  ctx.lineWidth = 2;
+  for (let i = 1; i <= 3; i++) {
+    ctx.globalAlpha = 0.35 - i * 0.1;
+    const tx = -i * 9;
+    ctx.beginPath(); ctx.moveTo(tx - 4, -4); ctx.lineTo(tx - 4, 4); ctx.stroke();
+  }
+  ctx.globalAlpha = Math.max(0, amb.alpha);
+
+  // Vehicle body
+  ctx.fillStyle = bodyCol;
+  ctx.shadowColor = glowCol;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.rect(-13, -7, 26, 14);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Windscreen
+  ctx.fillStyle = '#003820';
+  ctx.fillRect(5, -5, 6, 10);
+
+  // Red cross / fire symbol
+  ctx.fillStyle = isAmb ? '#003015' : '#200800';
+  if (isAmb) {
+    ctx.fillRect(-2, -6, 4, 12);
+    ctx.fillRect(-6, -2, 12, 4);
+  } else {
+    ctx.font = '9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#200800';
+    ctx.fillText('🔥', 0, 3);
+  }
+
+  // Siren lights alternating blue/red
+  const sCol = (chowkTime % 6) < 3 ? '#0099ff' : '#ff2244';
+  ctx.fillStyle = sCol;
+  ctx.shadowColor = sCol; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(-4, -7, 3.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc( 4, -7, 3.5, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+function drawCar(ctx, x, y, angle, color, stopped, type) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = stopped ? '#0e1825' : color;
+  ctx.strokeStyle = stopped ? '#1a2a3a' : 'rgba(180,220,240,0.12)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.rect(-9, -5, 18, 10);
+  ctx.fill(); ctx.stroke();
+
+  if (!stopped) {
+    // Headlights
+    ctx.fillStyle = '#ffee99';
+    ctx.fillRect(7, -4, 2, 2);
+    ctx.fillRect(7,  2, 2, 2);
+  } else {
+    // Brake lights
+    ctx.fillStyle = '#ff2244';
+    ctx.fillRect(-10, -4, 2, 3);
+    ctx.fillRect(-10,  1, 2, 3);
+  }
+  ctx.restore();
+}
+
+// ── CCTV siren detection → also trigger chowk demo if modal is open ───────────
+// We need to wrap the existing handleResult safely
+const _handleResult_orig = typeof handleResult === 'function' ? handleResult : null;
+if (_handleResult_orig) {
+  window.handleResult = function(idx, data) {
+    _handleResult_orig(idx, data);
+    const modal = document.getElementById('chowk-modal');
+    if (modal && modal.classList.contains('show') && !demoRunning) {
+      if ((data.class === 'ambulance' || data.class === 'firetruck') && data.confidence >= 0.80) {
+        runLocalDemoSequence();
+      }
+    }
+  };
+}
+
+
+</script>
+</body>
+</html>
